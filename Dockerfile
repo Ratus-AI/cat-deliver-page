@@ -18,6 +18,11 @@ RUN node node_modules/next/dist/bin/next build
 
 FROM node:22-bookworm-slim AS runner
 WORKDIR /app
+# scripts/backup-db.sh 用 sqlite3 CLI 做 WAL 安全备份，slim 镜像不自带。
+# 不装的话 README 里的 `npm run db:backup` 在容器里直接 command not found。
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends sqlite3 \
+ && rm -rf /var/lib/apt/lists/*
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     HOSTNAME=0.0.0.0 \

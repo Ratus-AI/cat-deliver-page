@@ -62,6 +62,9 @@ jobs:
             -H 'content-type: application/json' \
             -d '{"species":"cat","city":"上海","petName":"CI"}'
           docker exec mhz test -f /data/maohaizi.sqlite
+          # 备份脚本是部署面的一部分，sqlite3 CLI 缺了会直接失败
+          docker exec mhz bash scripts/backup-db.sh /tmp/backups
+          docker exec mhz sh -c 'ls /tmp/backups/*.sqlite'
 
       - name: 失败时打印容器日志
         if: failure()

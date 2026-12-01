@@ -149,11 +149,31 @@ allowBuilds:
 
 ### 部署与备份
 
+**`/data` 必须挂卷。** SQLite 存在容器里，不挂卷 = 容器一重建数据全没。
+
 ```bash
+# 1. 构建
 docker build -t maohaizi .
-docker run -p 3000:3000 -v mhz-data:/data maohaizi
+
+# 2. 启动（/data 存库，./backups 存备份，两者都在容器外）
+mkdir -p backups
+docker run -d --name maohaizi -p 3000:3000 \
+  -v mhz-data:/data \
+  -v "$PWD/backups:/app/backups" \
+  maohaizi
+
+# 3. 验证
+curl -s http://127.0.0.1:3000/api/health   # 应返回 ok:true 且 database=/data/maohaizi.sqlite
+
+# 4. 在线备份（WAL 安全），产物落在宿主机的 ./backups
+docker exec maohaizi bash scripts/backup-db.sh /app/backups
+```
+
+本地不用 Docker 时：
+
+```bash
 npm run db:backup      # 在线备份到 ./backups/
-npm run serve 4000     # 本地：清端口 → 起服务 → 校验 chunk 一致性
+npm run serve 4000     # 清端口 → 起服务 → 校验 chunk 一致性
 ```
 
 ## 测试
