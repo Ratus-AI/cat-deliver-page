@@ -207,23 +207,6 @@ export default function LibraryPage() {
         )}
       </div>
 
-      <div className="source-shelf">
-        <h2>
-          <Shield size={20} /> 原始来源
-        </h2>
-        <div className="source-grid">
-          {sources.map((s) => (
-            <a key={s.id} href={s.url} target="_blank" rel="noreferrer">
-              <span>{s.publisher}</span>
-              <strong>{s.title}</strong>
-              <small>
-                {s.publishedAt || "页面未标注日期"}
-                <ChevronRight size={14} />
-              </small>
-            </a>
-          ))}
-        </div>
-      </div>
       <dialog
         ref={dialogRef}
         className="detail-dialog"
