@@ -11,6 +11,7 @@ permissions:
 
 env:
   DEV_BASE_PATH: /channel/maohaizi
+  DEV_ORIGIN: https://app.ratus.ai
 
 concurrency:
   group: maohaizi-${{ github.workflow }}-${{ github.ref }}
@@ -44,8 +45,35 @@ jobs:
     permissions:
       contents: read
       id-token: write
+    env:
+      IMAGE: harbor.office.us.ratus.ai/ratus/maohaizi:${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
+          aws-region: us-east-1
+      - name: 检查 dev 前置资源
+        env:
+          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+        run: |
+          set -euo pipefail
+          aws eks update-kubeconfig --name dev-eks --region us-east-1 --alias maohaizi-dev
+          kubectl --context maohaizi-dev -n ratus get secret ratus-pull -o name
+          kubectl --context maohaizi-dev get namespace ratus -o json \
+            | jq -e '.metadata.labels["eks.amazonaws.com/pod-readiness-gate-inject"] == "enabled"'
+          kubectl --context maohaizi-dev get storageclass maohaizi-ebs-retain -o json \
+            | jq -e '.provisioner == "ebs.csi.eks.amazonaws.com" and .reclaimPolicy == "Retain"
+                and .volumeBindingMode == "WaitForFirstConsumer"
+                and .parameters.type == "gp3" and .parameters.encrypted == "true"'
+          kubectl --context maohaizi-dev -n ratus get service maohaizi -o json \
+            | jq -e '.spec.selector == {app: "maohaizi"}
+                and any(.spec.ports[]; .port == 80 and .targetPort == 8080 and .protocol == "TCP")'
+          kubectl --context maohaizi-dev -n ratus get targetgroupbinding.eks.amazonaws.com maohaizi-public -o json \
+            | jq -e '.spec.serviceRef == {name: "maohaizi", port: 80} and .spec.targetType == "ip"'
+          manifest="$RUNNER_TEMP/maohaizi.yaml"
+          python3 scripts/render-deployment.py > "$manifest"
+          kubectl --context maohaizi-dev apply --dry-run=server -f deploy/k8s/service.yaml -f "$manifest"
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -57,40 +85,42 @@ jobs:
           context: .
           push: true
           platforms: linux/amd64
-          tags: harbor.office.us.ratus.ai/ratus/maohaizi:${{ github.sha }}
+          tags: ${{ env.IMAGE }}
           build-args: |
             NEXT_PUBLIC_BASE_PATH=${{ env.DEV_BASE_PATH }}
-      - uses: aws-actions/configure-aws-credentials@v4
-        with:
-          role-to-assume: arn:aws:iam::311288365115:role/dev-github-deployer
-          aws-region: us-east-1
-      - name: 检查前置资源并发布
-        env:
-          IMAGE: harbor.office.us.ratus.ai/ratus/maohaizi:${{ github.sha }}
-          NEXT_PUBLIC_BASE_PATH: ${{ env.DEV_BASE_PATH }}
+      - name: 发布并验证 ALB 就绪
         run: |
           set -euo pipefail
-          aws eks update-kubeconfig --name dev-eks --region us-east-1
-          kubectl -n ratus get secret ratus-pull >/dev/null
-          kubectl get storageclass maohaizi-ebs-retain >/dev/null
-          kubectl -n ratus get targetgroupbinding maohaizi-public >/dev/null
-          test "$(kubectl get namespace ratus -o jsonpath='{.metadata.labels.eks\.amazonaws\.com/pod-readiness-gate-inject}')" = enabled
-          kubectl -n ratus apply -f deploy/k8s/service.yaml
-          python3 scripts/render-deployment.py > /tmp/maohaizi.yaml
-          kubectl -n ratus apply -f /tmp/maohaizi.yaml
-          kubectl -n ratus rollout status deploy/maohaizi --timeout=5m
-          kubectl -n ratus get pods -l app=maohaizi -o json | python3 -c '
-          import json,sys
-          pods=json.load(sys.stdin)["items"]
-          assert pods, "没有找到工作负载 Pod"
-          for pod in pods:
-              gates=pod["spec"].get("readinessGates", [])
-              conditions={c["type"]: c["status"] for c in pod["status"].get("conditions", [])}
-              assert gates, "ALB readiness gate 没有被注入"
-              assert all(conditions.get(g["conditionType"]) == "True" for g in gates), "ALB target 还没有 ready"
-          '
-          kubectl -n ratus exec deploy/maohaizi -c app -- node -e "
+          kubectl --context maohaizi-dev apply -f deploy/k8s/service.yaml -f "$RUNNER_TEMP/maohaizi.yaml"
+          kubectl --context maohaizi-dev -n ratus rollout status deploy/maohaizi --timeout=8m
+          kubectl --context maohaizi-dev -n ratus get pods -l app=maohaizi -o json \
+            | jq -e --arg image "$IMAGE" '
+                [.items[] | select(.metadata.deletionTimestamp == null)
+                  | select(any(.spec.containers[]; .name == "app" and .image == $image))]
+                | length > 0 and all(.[]; . as $pod
+                    | [.spec.readinessGates[]?.conditionType | select(startswith("target-health."))] as $gates
+                    | ($gates | length) > 0 and all($gates[]; . as $gate
+                        | any($pod.status.conditions[]?; .type == $gate and .status == "True")))'
+          kubectl --context maohaizi-dev -n ratus exec deploy/maohaizi -c app -- node -e "
           fetch('http://127.0.0.1:3000'+(process.env.NEXT_PUBLIC_BASE_PATH||'')+'/api/health')
-            .then(async r => { const h = await r.json(); if (!r.ok || !h.ok) process.exit(1); console.log('health ok', h.database); })
+            .then(async r => {
+              const health = await r.json();
+              if (!r.ok || !health.ok || health.database !== '/data/maohaizi.sqlite') process.exit(1);
+              console.log('SQLite health ok');
+            })
             .catch(() => process.exit(1))
           "
+      - name: 验证公网入口
+        run: |
+          set -euo pipefail
+          url="$DEV_ORIGIN$DEV_BASE_PATH"
+          page=$(curl --fail --silent --show-error --location --max-time 15 --retry 4 "$url")
+          if [[ $page != *"$DEV_BASE_PATH/_next/static/"* ]]; then
+            echo "首页缺少带部署前缀的静态资源链接（$url）" >&2
+            exit 1
+          fi
+          status=$(curl --silent --show-error --max-time 15 --retry 4 -o /dev/null -w '%{http_code}' "$url/api/health")
+          if [[ $status != 404 ]]; then
+            echo "公网健康接口应返回 404，实际返回 $status" >&2
+            exit 1
+          fi

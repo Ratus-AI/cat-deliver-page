@@ -6,54 +6,55 @@
 
 - dev 活动入口：`https://app.ratus.ai/channel/maohaizi`（infra 配好共享路径后）
 - 应用名：`maohaizi`，命名空间：`ratus`
-- 镜像：`harbor.office.us.ratus.ai/ratus/maohaizi:<git-sha>`，`linux/amd64`
+- 镜像：`harbor.office.us.ratus.ai/ratus/maohaizi:<git-sha>-<run-id>-<run-attempt>`，`linux/amd64`
 
 ## 首次准备（infra 侧）
 
-1. 在 infra 仓库按 runbook 给共享 ALB 增加 `/channel/maohaizi` 路径，复用现有 ALB；
-   创建 TargetGroupBinding `maohaizi-public`，健康检查走容器 8080 端口的 `/api/health`。
-2. 创建 StorageClass `maohaizi-ebs-retain`（gp3、Retain、加密）。若 infra 倾向复用
-   `adhd-studio-ebs-retain`，改 `deploy/k8s/maohaizi.yaml` 里那一行即可。
-3. 确认 `ratus` namespace 有 `ratus-pull` 镜像拉取 Secret，且带
+1. 按 [infra 接入手册](https://github.com/Ratus-AI/infra/blob/main/docs/runbooks/dev-maohaizi.md)
+   应用 dev Terraform，给共享 ALB 增加 `/channel/maohaizi` 路径和 IP target group。
+   ALB 直接探测 Pod 的 `8080 /api/health`，公网带前缀的健康接口返回 404。
+2. 创建加密 gp3 StorageClass `maohaizi-ebs-retain`，使用 `Retain` 和 `WaitForFirstConsumer`。
+   确认 `ratus` 命名空间有 `ratus-pull` 镜像拉取 Secret，并带
    `eks.amazonaws.com/pod-readiness-gate-inject=enabled` 标签。
-4. 在 GitHub 仓库 `Ratus-AI/cat-deliver-page` 的 `dev` Environment 配好
-   `HARBOR_USER` / `HARBOR_TOKEN`；确认 `dev-github-deployer` 的 OIDC 信任覆盖本仓库。
-5. 建立 `dev` 分支（发布必须从 `dev` 手动触发）。
+3. 先 apply [Service](deploy/k8s/service.yaml)，再应用 Terraform 输出的
+   TargetGroupBinding `maohaizi-public`，指向 `maohaizi:80`，由 Service 转发到 Pod 的 8080 端口。
+4. 按 infra 手册配置 `HARBOR_USER` 和 `HARBOR_TOKEN`。工作流可读取仓库级或
+   `dev` Environment 的 Actions Secrets，并通过现有 `dev-github-deployer` 角色访问 EKS。
 
-本应用**不需要任何 Secret**：无登录、无后台、无第三方凭证，SQLite 落在 PVC 上。
+应用运行时使用 PVC 上的 SQLite。Harbor 凭据仅用于发布镜像和拉取镜像。
 
 ## 发布
 
 代码合并到 `dev` 后，在 GitHub Actions 手动运行 **Dev checks and deployment**：
 
-1. https://github.com/Ratus-AI/cat-deliver-page/actions/workflows/deploy-dev.yml
-2. 右上角 **Run workflow** → Branch 选 **dev**
-3. 流水线：`pnpm install` → `npm test` → 子路径构建 → 构建并推送 Harbor 镜像
-   → GitHub OIDC 连 `dev-eks` → 检查前置资源 → `kubectl apply` → 等 rollout 和 ALB readiness gate。
+1. 打开 [发布工作流](https://github.com/Ratus-AI/cat-deliver-page/actions/workflows/deploy-dev.yml)。
+2. 点 **Run workflow**，选择 **dev** 分支。
+3. 工作流运行单测和子路径构建，然后通过 GitHub OIDC 连接 `dev-eks`，
+   检查前置资源并对清单执行服务端 dry-run。前置检查通过后，工作流才推送镜像、
+   应用清单，并验证 rollout、ALB readiness gate、SQLite 健康和公网入口。
 
 PR 和 push 到 `dev` 只跑检查，不发布。
 
-**改部署路径**：只需改 `.github/workflows/deploy-dev.yml` 里的 `DEV_BASE_PATH`。
-`NEXT_PUBLIC_BASE_PATH` 是构建期变量（会内联进客户端 JS），改完必须重新构建镜像，
-不是改个 ConfigMap 就生效。
+改部署路径时，同步更新 infra 的 ALB 规则和工作流里的 `DEV_BASE_PATH`。
+`NEXT_PUBLIC_BASE_PATH` 会内联进客户端 JS，改完需要重新构建镜像。
 
 ## 验证
 
 ```sh
 kubectl --context ratus-dev-admin -n ratus rollout status deploy/maohaizi
 kubectl --context ratus-dev-admin -n ratus exec deploy/maohaizi -c app -- \
-  node -e "fetch('http://127.0.0.1:3000/channel/maohaizi/api/health').then(async r=>{const h=await r.json();console.log(h);if(!r.ok)process.exit(1)})"
-kubectl --context ratus-dev-admin -n ratus port-forward deploy/maohaizi 3000:3000
+  node -e "fetch('http://127.0.0.1:3000/channel/maohaizi/api/health').then(async r=>{const h=await r.json();console.log(h);if(!r.ok||!h.ok||h.database!=='/data/maohaizi.sqlite')process.exit(1)})"
 ```
 
-公网入口验证：
+公网首页预期返回 200，健康接口预期返回 404。
 
 ```sh
-curl -s -o /dev/null -w '%{http_code}\n' https://app.ratus.ai/channel/maohaizi/
-curl -s https://app.ratus.ai/channel/maohaizi/api/health
+curl -sSL -o /dev/null -w '%{http_code}\n' https://app.ratus.ai/channel/maohaizi
+curl -sS -o /dev/null -w '%{http_code}\n' https://app.ratus.ai/channel/maohaizi/api/health
 ```
 
-必须实际走一遍：自查 → 保存行程 → 手账读取 → 统计页有数据 → 重启 Pod 后数据仍在。
+在浏览器确认首页静态资源加载成功，再用测试数据走一遍自查、保存行程、手账读取和统计。
+首次发布验收时，重建 Pod 后确认同一条行程仍然存在。
 
 ## 备份与回滚
 
