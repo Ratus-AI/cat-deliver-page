@@ -50,7 +50,7 @@ export default function SiteHeader() {
         </a>
       </nav>
 
-      <Link href="/notebook" className="header-note sketch-btn small">
+      <Link href="/check" className="header-note sketch-btn small">
         <Plus size={16} />
         新建行程
       </Link>

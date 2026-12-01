@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { evaluate } from "@/lib/check";
-import { saveFromCheck } from "@/lib/store";
+import { saveFromCheck, readTrips } from "@/lib/store";
 import { track, getClientId } from "@/lib/client";
 import { CATEGORY_FILTER_CITIES } from "@/lib/cities";
 import {
@@ -92,9 +92,33 @@ export default function CheckPage() {
     purpose: "transport",
   });
   const [loaded, setLoaded] = useState(false);
+  const [reusedFrom, setReusedFrom] = useState(null);
 
-  // 草稿留在本机
+  // 草稿留在本机；?from=<行程id> 时用那趟的档案预填（返程复用，日期留空重填）
   useEffect(() => {
+    const from = new URLSearchParams(window.location.search).get("from");
+    if (from) {
+      const prev = readTrips().find((t) => String(t.id) === from);
+      if (prev) {
+        setPet((p) => ({
+          ...p,
+          name: prev.petName || p.name,
+          species: prev.species || p.species,
+          breed: prev.breed || p.breed,
+        }));
+        setTrip((t) => ({
+          ...t,
+          city: prev.city || t.city,
+          district: prev.district || t.district,
+          mode: prev.mode || t.mode,
+          petCount: prev.petCount ? String(prev.petCount) : t.petCount,
+          date: "",
+        }));
+        setReusedFrom(prev);
+        setLoaded(true);
+        return;
+      }
+    }
     try {
       const raw = localStorage.getItem("mhz-check-draft");
       if (raw) {
@@ -396,9 +420,23 @@ export default function CheckPage() {
                 <ChevronRight size={16} />
               </button>
             </div>
+            {!canAdvance && (
+              <p className="required-hint">
+                请先选好品种，并勾选宠物状态（或确认不存在以上状态）
+              </p>
+            )}
           </form>
         ) : step === 2 ? (
           <form className="sketch-card form-card quick-plan-form" onSubmit={(e) => e.preventDefault()}>
+            {reusedFrom && (
+              <p className="paper-callout reuse-note">
+                <Check size={16} />
+                <span>
+                  已带出「{reusedFrom.petName || "上次"}」的档案：{trip.city}
+                  {trip.district ? ` / ${trip.district}` : ""}。状态与日期请按这次重新确认。
+                </span>
+              </p>
+            )}
             <div className="form-grid">
               <label className="field">
                 <span>

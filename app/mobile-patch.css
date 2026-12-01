@@ -343,3 +343,10 @@ html, body { max-width: 100%; overflow-x: clip; }
   line-height: 1.7;
   text-align: right;
 }
+
+/* 复用上次档案时的提示（飞书反馈 #14/#15：手账是存档，返程可复用） */
+.reuse-note {
+  margin: 0 0 22px;
+  font-size: 14px;
+  line-height: 1.7;
+}
