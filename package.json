@@ -1,0 +1,29 @@
+{
+  "name": "maohaizi-departure-notebook",
+  "version": "1.0.0",
+  "private": true,
+  "description": "毛孩子出发倒计时 · 高铁带宠旅行手账（复刻版）",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "test": "node --test test/*.test.js",
+    "test:watch": "node --test --watch test/*.test.js",
+    "test:e2e": "python3 test/e2e.py",
+    "db:backup": "bash scripts/backup-db.sh",
+    "serve": "bash scripts/serve.sh"
+  },
+  "dependencies": {
+    "better-sqlite3": "^13.2.0",
+    "next": "15.5.4",
+    "react": "19.1.0",
+    "react-dom": "19.1.0"
+  },
+  "type": "module",
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3"
+    ]
+  }
+}

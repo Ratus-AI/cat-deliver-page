@@ -1,0 +1,272 @@
+/* 复刻版补充样式：只处理 next/link 与原按钮结构的差异，视觉沿用 globals.css */
+
+/* 移动端导航抽屉：原站用 .nav.open 控制显示 */
+.nav.open {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  display: flex;
+}
+@media (max-width: 760px) {
+  .nav {
+    z-index: 60;
+    max-width: calc(100vw - 28px);
+  }
+  .nav:not(.open) { display: none; }
+  .nav .nav-link { width: 100%; }
+}
+
+/* next/link 是 <a>，补回原 button 的交互基线 */
+a.nav-link,
+a.text-link,
+a.sketch-btn,
+a.brand {
+  text-decoration: none;
+  color: inherit;
+}
+a.sketch-btn { display: inline-flex; align-items: center; gap: 10px; }
+a.text-link { display: inline-block; }
+
+/* 首页快捷问题按钮的可点区域 */
+.quick-buttons button { cursor: pointer; }
+
+/* 自查/手账页的通用小工具类 */
+.stack { display: flex; flex-direction: column; gap: 18px; }
+.row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.muted { color: var(--muted); }
+.tiny-label { display: block; }
+
+/* 注意：--permit-danger 只在原站的 .permit-preparation 里定义，:root 上没有，
+   直接 var() 会整条简写失效（边框宽度回落 0）。这里用本文件自己的变量兜底。 */
+.result-block {
+  --rb: #a74232;
+  border-left: 3px solid var(--rb);
+  padding: 4px 0 4px 14px;
+}
+.result-block.warn { --rb: var(--amber, #a88443); }
+.result-block.pending { --rb: var(--blue, #567e97); }
+.result-block.ok { --rb: var(--green, #527b59); }
+.result-block strong { display: block; margin-bottom: 2px; }
+.result-list { display: flex; flex-direction: column; gap: 14px; margin-top: 16px; }
+.result-item strong { display: block; font-family: var(--serif); }
+
+.check-done { text-decoration: line-through; opacity: .55; }
+
+/* ===== 底部 Tab Bar（≤760px） ===== */
+.mobile-tabbar { display: none; }
+
+@media (max-width: 760px) {
+  .mobile-tabbar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 50;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 2px;
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    background: color-mix(in srgb, var(--paper) 92%, #fff);
+    backdrop-filter: blur(6px);
+    border-top: 1px dashed #a39b8d;
+  }
+  .tabbar-item {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    min-height: 48px;
+    font-size: 11px;
+    letter-spacing: .02em;
+    color: #857e73;
+    text-decoration: none;
+    border-radius: 10px;
+  }
+  .tabbar-item.active { color: var(--ink); }
+  .tabbar-item.active svg { stroke-width: 2.2; }
+  .tabbar-item:active { background: #2c2c2c0d; }
+
+  /* 给底部让位，别让页脚被 tab bar 压住 */
+  .paper-world { padding-bottom: calc(62px + env(safe-area-inset-bottom, 0px)); }
+  /* 汉堡菜单在这种模式下多余，隐藏以减少歧义 */
+  .menu-button { display: none !important; }
+  .nav { display: none !important; }
+  .site-header .header-note { display: none !important; }
+  .site-header { justify-content: space-between; }
+}
+
+/* 桌面：把「新建行程」留在顶栏 */
+@media (min-width: 761px) {
+  .site-header .header-note { display: inline-flex; }
+}
+
+/* ===== 触控目标补齐：搜索框 / 下拉 / 勾选 / 次级按钮 ===== */
+@media (max-width: 900px), (pointer: coarse) {
+  /* 搜索框：原来是 29px，只在输入框本体上，手指很难点准 */
+  .search-field { padding: 2px 2px; align-items: center; }
+  .search-field input {
+    min-height: 44px;
+    font-size: 16px; /* iOS 聚焦不缩放 */
+  }
+
+  /* 下拉：原来 39px，且箭头是固定 top 定位，加高后会错位 */
+  .select-wrap select,
+  .field .select-wrap select,
+  .library-filters .field select {
+    min-height: 44px;
+    padding-block: 10px 12px;
+    font-size: 16px;
+  }
+  .select-wrap > svg {
+    top: 50%;
+    transform: translateY(-50%);
+    right: 4px;
+  }
+
+  /* 勾选：input 本体只有 13px，靠 label 撑出 44px 点击区 */
+  .check-chip {
+    min-height: 44px;
+    padding: 10px 12px;
+    gap: 9px;
+    font-size: 13px;
+    align-items: center;
+  }
+  .check-chip input[type="checkbox"],
+  .check-chip input[type="radio"] {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+    margin: 0;
+  }
+
+  /* 「重试」「导出」这类次级文字按钮：别只剩 23px 宽 */
+  .paper-callout .text-link,
+  .library-context .text-link {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+  }
+  .paper-callout { align-items: center; }
+
+  /* 表单文本/日期输入也统一到 44px */
+  .field input,
+  .field textarea,
+  .form-grid input {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  /* 步骤页签 */
+  .step-tab { min-height: 44px; }
+}
+
+/* ===== 禁用态：原站没有专门样式，默认只给 0.5 透明度，看起来像坏掉的灰块 ===== */
+.sketch-btn[disabled],
+.sketch-btn:disabled {
+  opacity: 1;
+  cursor: not-allowed;
+  background: transparent;
+  color: #a89d8b;
+  border-style: dashed;
+  border-color: #c4b9a4;
+  box-shadow: none;
+}
+.sketch-btn[disabled] svg,
+.sketch-btn:disabled svg { opacity: .55; }
+
+/* 文字型次级按钮在触屏上别贴边 */
+@media (max-width: 900px), (pointer: coarse) {
+  .form-actions { flex-wrap: wrap; gap: 12px; }
+  .form-actions .text-link { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* 底部 tab 当前项：加一条短横线，比只改颜色好认 */
+.tabbar-item { position: relative; }
+.tabbar-item.active::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 18px;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: .75;
+}
+
+/* ===== 首页快捷三问：原是 <button>，克隆用 <Link>(a)，样式要补 ===== */
+.quick-buttons a {
+  color: #686157;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  min-width: 115px;
+  padding: 7px 0;
+  font-size: 14px;
+  text-decoration: none;
+  transition: transform .15s;
+  display: flex;
+  text-align: center;
+  min-height: 44px;
+}
+.quick-buttons a:hover { color: var(--ink); transform: rotate(-2deg) translateY(-2px); }
+.quick-buttons a:last-child { margin-right: 0; }
+@media (max-width: 1050px) {
+  .quick-buttons a { min-width: 100px; font-size: 12px; }
+}
+@media (max-width: 760px) {
+  .quick-buttons a { min-width: 0; flex: 1 1 0; font-size: 12px; }
+}
+
+/* ===== 清单行：不要 chip 的虚线框，改成细分隔线（手账/自查页共用） ===== */
+.check-row {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  padding: 14px 2px;
+  border-bottom: 1px dashed #cfc4b0;
+  cursor: pointer;
+  min-height: 44px;
+}
+.check-row:last-child { border-bottom: 0; }
+.check-row input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  margin: 1px 0 0;
+  flex: 0 0 auto;
+  accent-color: #6d7b57;
+}
+.check-row > span { min-width: 0; }
+.check-row strong { display: block; font-size: 15px; line-height: 1.5; }
+.check-row .muted { display: block; font-size: 13px; line-height: 1.6; margin-top: 3px; }
+.check-row em { font-style: normal; font-size: 12px; color: #a47c55; }
+.check-row input:checked + span strong { text-decoration: line-through; opacity: .5; }
+
+/* 新增状态：官方原文已核（比 published 更强） */
+.evidence-badge.verified {
+  color: #2f6b46;
+  border-color: #9dbfa9;
+  background: #e8f0e8;
+}
+
+/* 下拉箭头垂直居中（globals 里有 .library-filters .select-wrap>svg{top:6px} 优先级更高，需同等或更高） */
+@media (max-width: 900px), (pointer: coarse) {
+  .select-wrap > svg,
+  .library-filters .select-wrap > svg,
+  .field .select-wrap > svg,
+  .form-grid .select-wrap > svg {
+    top: 50%;
+    right: 4px;
+    transform: translateY(-50%);
+  }
+}
+
+/* 底部导航 5 格：窄屏下缩小字号与间距，避免挤压 */
+@media (max-width: 430px) {
+  .tabbar-item { font-size: 10px; gap: 2px; min-height: 46px; padding-inline: 0; }
+  .tabbar-item svg { width: 19px; height: 19px; }
+}

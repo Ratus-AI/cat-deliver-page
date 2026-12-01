@@ -1,0 +1,297 @@
+/* ============================================================
+   mobile-patch.css —— 毛孩子出发倒计时 / 移动端兼容层 v1
+   放在 index.DLrizsIp.css 之后加载，纯覆盖，不改原文件
+   ============================================================ */
+
+/* ---------- 0. 根因：grid 子项 min-content 膨胀 ---------- */
+.hero, .hero-copy, .hero-art, .hero-actions, .hero-assurance,
+.sketch-card, .field, .choice, .step-tabs, .section-heading { min-width: 0; }
+
+/* ---------- 1. 容器：用 padding 而不是 width:calc ---------- */
+.shell { width: 100%; padding-inline: 20px; box-sizing: border-box; }
+@media (max-width: 760px) {
+  .shell { padding-inline: 16px; }
+}
+@media (max-width: 390px) {
+  .shell { padding-inline: 14px; }
+}
+
+/* ---------- 2. Hero：干掉写死的 430/550/585px ---------- */
+.hero { grid-template-columns: minmax(0, 1fr); }      /* 移动优先，桌面再回两栏 */
+@media (min-width: 761px) {
+  .hero { grid-template-columns: minmax(0, 1.03fr) minmax(0, 1fr); }
+}
+
+.hero-art {
+  width: 100%;
+  max-width: 100%;
+  min-height: 0;
+  margin: 8px 0 0;
+}
+.hero-art img {
+  width: 100% !important;
+  max-width: 100% !important;
+  height: auto;
+  margin-top: 0;
+  object-fit: contain;
+}
+@media (min-width: 761px) {
+  .hero-art img { max-width: min(100%, 550px) !important; }
+}
+
+/* 绝对定位的两条手写批注：窄屏改成流内小字，避免出界 */
+.art-note, .art-caption {
+  position: static;
+  transform: none;
+  justify-content: center;
+  margin: 6px auto 0;
+  font-size: 14px;
+  line-height: 1.4;
+}
+@media (min-width: 761px) {
+  .art-note { position: absolute; top: 22px; right: 19px; transform: rotate(6deg); font-size: 18px; }
+  .art-caption { position: absolute; bottom: 18px; right: 29px; transform: rotate(-3deg); font-size: 18px; }
+}
+
+/* ---------- 3. 触控目标 ≥ 44px ---------- */
+@media (max-width: 760px) {
+  .text-link, .sketch-btn.small, .link-inline, .source-link {
+    display: inline-flex; align-items: center; min-height: 44px;
+  }
+  .nav-link, .menu-button, .header-note, .brand, .step-tab { min-height: 44px; }
+  .sketch-btn:not(.small) { min-height: 48px; }
+  .footer-link, .site-footer a { display: inline-flex; align-items: center; min-height: 44px; }
+  a, button { -webkit-tap-highlight-color: rgba(44, 44, 44, .09); }
+}
+
+/* ---------- 4. 字号与栏宽 ---------- */
+@media (max-width: 760px) {
+  body { font-size: 15px; line-height: 1.65; }
+  h1 { font-size: clamp(30px, 9.2vw, 44px); line-height: 1.12; }
+  h2 { font-size: clamp(21px, 5.6vw, 28px); line-height: 1.25; }
+  h3 { font-size: 18px; }
+  .eyebrow { font-size: 11px; letter-spacing: .07em; }
+  .hero-description { font-size: 15px; line-height: 1.7; }
+  .hero-assurance { font-size: 12px; gap: 10px 16px; }
+  .hero-actions { gap: 12px; margin-top: 22px; }
+}
+
+/* ---------- 5. 长内容不撑破 ---------- */
+.hero-copy, .sketch-card, .card, .note, .field, p, li, td, th {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+/* ---------- 6. 横滑容器 ---------- */
+.table-wrap, .step-tabs, .tabs, .chips { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.table-wrap { overscroll-behavior-x: contain; }
+
+/* ---------- 7. iOS：输入框 <16px 会触发页面缩放 ---------- */
+@media (max-width: 760px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* ---------- 8. 刘海屏 / 手势区 ---------- */
+@supports (padding: env(safe-area-inset-top)) {
+  .site-header { padding-top: max(0px, env(safe-area-inset-top)); }
+  .site-footer { padding-bottom: max(0px, env(safe-area-inset-bottom)); }
+}
+
+/* ---------- 9. 兜底：真不该有横向滚动 ---------- */
+html, body { max-width: 100%; overflow-x: clip; }
+
+
+/* ---------- 10. 顶栏：小屏会挤出视口，必须允许收缩 ---------- */
+@media (max-width: 760px) {
+  .site-header {
+    flex-wrap: nowrap;
+    gap: 8px;
+    padding-inline: 14px;
+  }
+  .brand {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+  .brand > span { min-width: 0; overflow: hidden; }
+  .brand strong, .brand small {
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .brand-icon { flex: 0 0 auto; }
+  .header-note { display: none; }          /* 「新建行程」在下方已有入口 */
+  .menu-button {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    margin-left: auto;
+    display: grid;
+    place-items: center;
+  }
+}
+
+/* ---------- 11. 触控目标：平板也是触摸屏，放宽到 900px + coarse 指针 ---------- */
+@media (max-width: 900px), (pointer: coarse) {
+  .text-link, .sketch-btn.small, .link-inline, .source-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .nav-link, .step-tab, .footer-link, .site-footer a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
+  .sketch-btn:not(.small) { min-height: 48px; }
+}
+
+/* ---------- 12. 手账/表格类横向内容 ---------- */
+@media (max-width: 900px) {
+  table { width: 100%; }
+  .table-wrap, .step-tabs { display: block; overflow-x: auto; }
+  .table-wrap table { min-width: 560px; }   /* 表格自己滚，不要撑破页面 */
+}
+
+/* ---------- 13. 平板（761–1080）：导航 + 新建行程 + 品牌放不下 ---------- */
+@media (min-width: 761px) and (max-width: 1080px) {
+  .site-header { gap: 10px; }
+  .header-note { display: none; }
+  .nav { gap: 4px; }
+  .nav-link { padding-inline: 8px; font-size: 13px; }
+  .brand { flex: 0 1 auto; min-width: 0; }
+  .brand strong, .brand small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* ---------- 14. 顶栏二修：header-note 的 display 被 .sketch-btn.small 盖掉 ---------- */
+@media (max-width: 760px) {
+  .site-header .header-note { display: none !important; }
+}
+@media (min-width: 761px) {
+  .site-header .header-note { display: inline-flex; }
+}
+@media (min-width: 761px) and (max-width: 1080px) {
+  .site-header .header-note { display: none !important; }
+}
+
+/* ---------- 15. hero 手写批注：窄屏别竖排、别溢出 ---------- */
+@media (max-width: 560px) {
+  .art-note { display: none; }                 /* 竖排版在 390 会叠在图上 */
+  .art-caption {
+    white-space: nowrap;
+    font-size: 13px;
+    gap: 6px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .art-caption .scribble-line { width: 48px; flex: 0 0 auto; }
+}
+@media (max-width: 400px) {
+  .art-caption { font-size: 12px; }
+}
+
+/* ---------- 16. hero 图：留白与比例（900px webp，1536×1024 原图） ---------- */
+@media (max-width: 900px) {
+  .hero-art { padding-inline: 0; }
+  .hero-art img {
+    aspect-ratio: 1536 / 1024;
+    margin-inline: auto;
+  }
+}
+
+/* ---------- 17. 资料小书架：分类页签、统计块、长列表 ---------- */
+/* 页签：横向可滑，但要让用户看得出能滑 */
+.library-tabs {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  padding-bottom: 2px;
+}
+.library-tabs::-webkit-scrollbar { display: none; }
+.library-tabs > * {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  scroll-snap-align: start;
+}
+@media (max-width: 760px) {
+  .library-tabs {
+    gap: 18px;
+    margin-top: 14px;
+    padding-right: 18px;
+    /* 右侧渐隐，暗示还能滑 */
+    mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+    -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 24px), transparent);
+  }
+  .library-tabs > * { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* 统计块：390 下三列会把「条分类规则」拆成两行，改成竖排一行一项 */
+@media (max-width: 620px) {
+  .library-stats {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 16px 0;
+  }
+  .library-stats > div {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    width: 100%;
+  }
+  .library-stats strong { font-size: 24px; line-height: 1; }
+  .library-stats span { font-size: 13px; white-space: nowrap; }
+}
+
+/* 长列表性能：滚出视口的卡片不再参与布局计算 */
+.library-section { content-visibility: auto; contain-intrinsic-size: auto 320px; }
+
+/* 搜索框与筛选行 */
+@media (max-width: 760px) {
+  .library-controls { gap: 14px; }
+  .library-filters { gap: 14px; }
+  .library-context { line-height: 1.55; }
+}
+
+/* 导出 / 重试等次级操作：给足点击高度 */
+@media (max-width: 900px), (pointer: coarse) {
+  .library-context a, .library-context button,
+  .library-actions a, .library-actions button { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* ---------- 18. 统计块二修：原 CSS 把每项设成 column，数字和标签被拆行 ---------- */
+@media (max-width: 620px) {
+  .library-stats > div {
+    flex-direction: row !important;
+    align-items: baseline !important;
+    gap: 9px !important;
+  }
+  .library-stats .last-check {
+    align-self: flex-start !important;
+    margin-left: 0 !important;
+    justify-content: flex-start !important;
+    font-size: 12px;
+  }
+}
+
+/* ---------- 19. 页签：390/375 下把 5 个页签压进一屏，不用再横滑 ---------- */
+@media (max-width: 430px) {
+  .library-tabs { gap: 14px; padding-right: 0; mask-image: none; -webkit-mask-image: none; }
+  .library-tabs > * { font-size: 13.5px; }
+  .library-tabs { overflow-x: auto; flex-wrap: nowrap; }
+}
+
+/* ---------- 20. 极小屏（≤360，SE1/安卓小屏）：页签换行，不要藏起来 ---------- */
+@media (max-width: 360px) {
+  .library-tabs {
+    flex-wrap: wrap;
+    row-gap: 6px;
+    overflow-x: visible;
+  }
+  .library-stats strong { font-size: 21px; }
+  h1 { font-size: clamp(26px, 8.6vw, 34px); }
+}

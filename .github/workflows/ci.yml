@@ -1,0 +1,82 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  unit:
+    name: 单测（含 API 层）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 单测 + 覆盖率
+        run: |
+          npm test
+          node --test --experimental-test-coverage test/*.test.js | sed -n '/start of coverage/,/end of coverage/p'
+
+      - name: 构建
+        run: npx next build
+
+  e2e:
+    name: 端到端（含后端与统计）
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: pnpm install --frozen-lockfile
+
+      - name: 安装 Playwright（CI 用自带 chromium）
+        run: |
+          pip install playwright
+          playwright install --with-deps chromium
+
+      - name: 构建并起服务
+        env:
+          DATA_DIR: ${{ runner.temp }}/mhz-data
+        run: |
+          npx next build
+          npx next start -p 4000 &
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:4000/api/health >/dev/null && { echo "服务就绪"; break; }
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4000/api/health | tee /tmp/health.json
+          echo "--- 一次真实写入，确认 SQLite 可写 ---"
+          curl -sf -X POST http://127.0.0.1:4000/api/trips \
+            -H 'content-type: application/json' \
+            -d '{"species":"cat","city":"上海","petName":"CI"}' | tee /tmp/trip.json
+
+      - name: E2E
+        env:
+          E2E_CHANNEL: ""
+        run: python3 test/e2e.py
