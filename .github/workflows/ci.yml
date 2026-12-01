@@ -37,6 +37,36 @@ jobs:
       - name: 构建
         run: node node_modules/next/dist/bin/next build
 
+  docker:
+    name: 镜像构建与冒烟
+    runs-on: ubuntu-latest
+    needs: unit
+    steps:
+      - uses: actions/checkout@v4
+
+      # 部署产物就是镜像，但单测/构建都跑在宿主机上，永远发现不了
+      # Dockerfile 的问题（比如 deps 阶段漏 COPY pnpm-workspace.yaml）。
+      # 这里真构建、真起容器、真写一笔。
+      - name: 构建镜像
+        run: docker build -t maohaizi:ci .
+
+      - name: 起容器验证健康检查与真实写入
+        run: |
+          docker run -d --name mhz -p 4000:3000 -v mhz-data:/data maohaizi:ci
+          for i in $(seq 1 60); do
+            curl -sf http://127.0.0.1:4000/api/health && break
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4000/api/health
+          curl -sf -X POST http://127.0.0.1:4000/api/trips \
+            -H 'content-type: application/json' \
+            -d '{"species":"cat","city":"上海","petName":"CI"}'
+          docker exec mhz test -f /data/maohaizi.sqlite
+
+      - name: 失败时打印容器日志
+        if: failure()
+        run: docker logs mhz || true
+
   e2e:
     name: 端到端（含后端与统计）
     runs-on: ubuntu-latest

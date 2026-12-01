@@ -6,3 +6,5 @@ data
 test
 *.log
 *.sqlite*
+# Docker 的匹配是全路径精确匹配（无通配符 = 只命中根目录 data），
+# 不会像 .gitignore 那样误伤 lib/data，保持 data 即可。

@@ -2,8 +2,12 @@
 # 对齐 xhs-model-page 的多阶段写法：deps → builder → runner
 FROM node:22-bookworm AS deps
 WORKDIR /app
-COPY package.json package-lock.json* pnpm-lock.yaml* ./
-RUN corepack enable && (pnpm install --frozen-lockfile || npm ci)
+# pnpm-workspace.yaml 必须一起 COPY：allowBuilds 开关在那里，
+# 少了它会触发 ERR_PNPM_IGNORED_BUILDS，pnpm 11 直接非零退出。
+# 不要用 `|| npm ci` 兜底：仓库只有 pnpm-lock.yaml，没有 package-lock.json，
+# 兜底只会把真实错误掩盖成一句看不出原因的 npm 报错。
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
+RUN corepack enable && pnpm install --frozen-lockfile
 
 FROM node:22-bookworm AS builder
 WORKDIR /app
