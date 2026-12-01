@@ -15,6 +15,7 @@ import {
   ChevronRight,
   External,
   Sparkle,
+  Info,
 } from "@/components/icons";
 
 const STATUS_OPTIONS = [
@@ -170,6 +171,14 @@ export default function CheckPage() {
 
   const result = useMemo(() => evaluate(petForEval, trip), [petForEval, trip]);
 
+  // 飞书 #7：先把「宠物本身就不能托运」的情况当场拦下，别让用户填完两步才知道。
+  // 只看 pet.* 规则，trip 相关信息还没填，不在这里判定。
+  const petBlocks = useMemo(
+    () => result.blocks.filter((f) => String(f.ruleKey || "").startsWith("pet.")),
+    [result]
+  );
+  const hasPetBlock = petBlocks.length > 0;
+
   // 结论只上报一次：进到第二步（说明确实拿到了结论）时记一条，
   // 否则每次改输入都会重复上报，漏斗会虚高。
   const reportedRef = useRef(false);
@@ -188,7 +197,10 @@ export default function CheckPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step]);
 
-  const canAdvance = pet.breed !== "" && (pet.confirmedNone || pet.states.length > 0 || pet.unknownState);
+  const canAdvance =
+    pet.breed !== "" &&
+    (pet.confirmedNone || pet.states.length > 0 || pet.unknownState) &&
+    !hasPetBlock;
   // 批注要求：出发日期、办证城市、饲养地必填，其余选填
   const missingRequired = [
     !trip.date && "预计出发日期",
@@ -410,6 +422,25 @@ export default function CheckPage() {
               </details>
             </div>
 
+            {hasPetBlock && (
+              <div className="early-risk clear-limit">
+                <h3>
+                  <Info size={18} />
+                  这些情况不能托运（{petBlocks.length}）
+                </h3>
+                <ul className="finding-list">
+                  {petBlocks.map((f) => (
+                    <li className="finding-line red" key={f.ruleKey}>
+                      <div className="finding-line-title">
+                        <strong>{f.title}</strong>
+                      </div>
+                      <p>{f.detail}</p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="form-actions">
               <span className="tiny-note">
                 <Check size={14} />
@@ -422,7 +453,9 @@ export default function CheckPage() {
             </div>
             {!canAdvance && (
               <p className="required-hint">
-                请先选好品种，并勾选宠物状态（或确认不存在以上状态）
+                {hasPetBlock
+                  ? "先按上面的拦截项处理，或把状态改回符合托运的情况"
+                  : "请先选好品种，并勾选宠物状态（或确认不存在以上状态）"}
               </p>
             )}
           </form>
