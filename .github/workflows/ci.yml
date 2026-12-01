@@ -13,14 +13,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-
+      # 注意：本仓库只有 pnpm-lock.yaml，所以缓存必须用 pnpm 而不是 npm，
+      # 否则 setup-node 会因为找不到 package-lock.json 直接失败。
       - uses: pnpm/action-setup@v4
         with:
           version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
 
       - name: 安装依赖
         run: pnpm install --frozen-lockfile
@@ -31,7 +33,7 @@ jobs:
           node --test --experimental-test-coverage test/*.test.js | sed -n '/start of coverage/,/end of coverage/p'
 
       - name: 构建
-        run: npx next build
+        run: node node_modules/next/dist/bin/next build
 
   e2e:
     name: 端到端（含后端与统计）
@@ -40,13 +42,14 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
       - uses: pnpm/action-setup@v4
         with:
           version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
 
       - uses: actions/setup-python@v5
         with:
@@ -64,17 +67,17 @@ jobs:
         env:
           DATA_DIR: ${{ runner.temp }}/mhz-data
         run: |
-          npx next build
-          npx next start -p 4000 &
+          node node_modules/next/dist/bin/next build
+          node node_modules/next/dist/bin/next start -p 4000 &
           for i in $(seq 1 60); do
             curl -sf http://127.0.0.1:4000/api/health >/dev/null && { echo "服务就绪"; break; }
             sleep 1
           done
-          curl -sf http://127.0.0.1:4000/api/health | tee /tmp/health.json
+          curl -sf http://127.0.0.1:4000/api/health
           echo "--- 一次真实写入，确认 SQLite 可写 ---"
           curl -sf -X POST http://127.0.0.1:4000/api/trips \
             -H 'content-type: application/json' \
-            -d '{"species":"cat","city":"上海","petName":"CI"}' | tee /tmp/trip.json
+            -d '{"species":"cat","city":"上海","petName":"CI"}'
 
       - name: E2E
         env:
