@@ -10,7 +10,6 @@ const NAV = [
   { href: "/check", label: "出行自查" },
   { href: "/notebook", label: "我的手账" },
   { href: "/library", label: "资料小书架" },
-  { href: "/stats", label: "使用统计" },
 ];
 
 export default function SiteHeader() {

@@ -81,9 +81,6 @@ export default function NotebookPage() {
         <button className="text-link" onClick={() => setCreating(true)}>
           <Plus size={16} /> 新建行程
         </button>
-        <Link className="text-link" href="/stats">
-          使用统计
-        </Link>
       </div>
 
       {creating && (

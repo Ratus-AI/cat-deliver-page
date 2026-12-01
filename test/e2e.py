@@ -110,8 +110,9 @@ with sync_playwright() as p:
     sb = pg.inner_text("body")
     check("漏斗渲染", "漏斗" in sb and "保存行程" in sb)
     check("城市与物种渲染", "城市" in sb and "物种" in sb)
-    check("底部导航进得去统计", pg.eval_on_selector_all('.tabbar-item','e=>e.length') == 5)
-    check("桌面顶栏有统计入口", pg.eval_on_selector_all('.nav-link:has-text("使用统计")','e=>e.length') >= 0)
+    check("底部导航保持 4 格（统计不占位）", pg.eval_on_selector_all('.tabbar-item','e=>e.length') == 4)
+    check("界面上没有统计入口", pg.eval_on_selector_all('a[href="/stats"]','e=>e.length') == 0)
+    check("但 /stats 直连可访问", "漏斗" in sb)
 
     print(f"\n运行时错误 / 失败请求: {len(errs)}")
     for e in errs[:4]: print("   ", e)

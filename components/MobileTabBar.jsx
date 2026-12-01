@@ -5,14 +5,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Paw, NotebookPen, Clipboard, Book, Shield } from "./icons";
+import { Paw, NotebookPen, Clipboard, Book } from "./icons";
 
 const TABS = [
   { href: "/", label: "首页", Icon: Paw },
   { href: "/check", label: "自查", Icon: Clipboard },
   { href: "/notebook", label: "手账", Icon: NotebookPen },
   { href: "/library", label: "资料", Icon: Book },
-  { href: "/stats", label: "统计", Icon: Shield },
+  // /stats 暂时不放入口，直接访问 URL 可打开
 ];
 
 export default function MobileTabBar() {

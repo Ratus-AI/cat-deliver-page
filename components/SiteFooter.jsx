@@ -13,9 +13,6 @@ export default function SiteFooter() {
         <Link href="/library" className="text-link">
           信息来源与核验状态
         </Link>
-        <Link href="/stats" className="text-link">
-          使用统计
-        </Link>
         <span>Made with care · Ratus</span>
       </div>
     </footer>
