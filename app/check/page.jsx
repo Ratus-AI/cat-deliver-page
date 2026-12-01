@@ -165,6 +165,13 @@ export default function CheckPage() {
   }, [step]);
 
   const canAdvance = pet.breed !== "" && (pet.confirmedNone || pet.states.length > 0 || pet.unknownState);
+  // 批注要求：出发日期、办证城市、饲养地必填，其余选填
+  const missingRequired = [
+    !trip.date && "预计出发日期",
+    !trip.city && "办证城市",
+    !trip.district.trim() && "饲养地所属区",
+  ].filter(Boolean);
+  const canSeeResult = missingRequired.length === 0;
 
   const toggleState = (key) =>
     setPet((p) => ({
@@ -420,7 +427,7 @@ export default function CheckPage() {
               </label>
               <label className="field">
                 <span>
-                  饲养地所属区<i> （选填）</i>
+                  饲养地所属区<i> *</i>
                 </span>
                 <input
                   placeholder={trip.city === "上海" ? "例如：长宁区" : "例如：朝阳区"}
@@ -438,7 +445,7 @@ export default function CheckPage() {
             <div className="form-row-single">
               <label className="field">
                 <span>
-                  出行方式<i> *</i>
+                  出行方式<i> （选填）</i>
                 </span>
                 <span className="select-wrap">
                   <select
@@ -456,7 +463,7 @@ export default function CheckPage() {
             <div className="form-grid">
               <label className="field">
                 <span>
-                  本次宠物数量<i> *</i>
+                  本次宠物数量<i> （选填）</i>
                 </span>
                 <input
                   type="number"
@@ -465,11 +472,13 @@ export default function CheckPage() {
                   value={trip.petCount}
                   onChange={(e) => setTrip((t) => ({ ...t, petCount: e.target.value }))}
                 />
-                <i className="field-hint">同行最多 2 只，单独行最多 1 只，超出会被拦截。</i>
+                <i className="field-hint">
+                  同行最多 2 只、单独行最多 1 只；再多一个人带不了，需要拆成多人或多趟。
+                </i>
               </label>
               <label className="field">
                 <span>
-                  用途<i> *</i>
+                  用途<i> （选填）</i>
                 </span>
                 <span className="select-wrap">
                   <select
@@ -503,11 +512,19 @@ export default function CheckPage() {
               <button type="button" className="text-link" onClick={() => setStep(1)}>
                 返回宠物条件
               </button>
-              <button type="button" className="sketch-btn filled" onClick={() => setStep(3)}>
+              <button
+                type="button"
+                className="sketch-btn filled"
+                disabled={!canSeeResult}
+                onClick={() => canSeeResult && setStep(3)}
+              >
                 查看自查结果
                 <ChevronRight size={16} />
               </button>
             </div>
+            {!canSeeResult && (
+              <p className="required-hint">还差：{missingRequired.join("、")}（这三项必填，其余选填）</p>
+            )}
           </form>
         ) : (
           <div className="results-step">

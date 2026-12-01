@@ -334,3 +334,12 @@ html, body { max-width: 100%; overflow-x: clip; }
   .site-footer > span { max-width: none; line-height: 1.75; }
   .site-footer > div { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
 }
+
+/* 必填未填时的提示（飞书反馈 #11：出发日期/办证城市/饲养地必填） */
+.required-hint {
+  color: var(--red);
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.7;
+  text-align: right;
+}
