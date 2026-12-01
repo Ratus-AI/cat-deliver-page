@@ -2,7 +2,8 @@ node_modules
 .next
 out
 .DS_Store
-data/
+# 只忽略仓库根目录下的运行时数据，不要误伤源码目录 lib/data/
+/data/
 *.sqlite
 *.sqlite-wal
 *.sqlite-shm
