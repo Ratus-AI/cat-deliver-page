@@ -60,6 +60,7 @@ export default function CheckPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [saved, setSaved] = useState(false);
+  const [checkedItems, setCheckedItems] = useState([]);
   // 进页面记一次「开始自查」
   useEffect(() => {
     getClientId();
@@ -117,7 +118,9 @@ export default function CheckPage() {
   const petForEval = useMemo(
     () => ({
       ...pet,
-      breed: pet.breed === "品种不确定" ? "unknown" : pet.breed,
+      // unknownState 是独立 checkbox，规则引擎只认 states，必须合并进去
+      states: [...pet.states, ...(pet.unknownState ? ["unknown"] : [])],
+      breed: ["品种不确定", "其他 / 混种"].includes(pet.breed) ? "unknown" : pet.breed,
       shortNose: shortNose ? "yes" : "no",
       health: pet.states.includes("sick") ? "unwell" : "well",
       protectedWild: "no",
@@ -562,7 +565,15 @@ export default function CheckPage() {
           <div className="result-list">
             {result.checklist.map((c) => (
               <label key={c.id} className="check-row">
-                <input type="checkbox" />
+                <input
+                  type="checkbox"
+                  checked={checkedItems.includes(c.id)}
+                  onChange={() =>
+                    setCheckedItems((prev) =>
+                      prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                    )
+                  }
+                />
                 <span>
                   <strong>{c.title}</strong>
                   {c.important && <em> · 容易漏带</em>}
@@ -582,10 +593,15 @@ export default function CheckPage() {
                 saveFromCheck({
                   petName: pet.name || "这趟",
                   species: pet.species,
+                  breed: pet.breed,
                   city: trip.city,
                   district: trip.district,
                   date: trip.date,
                   trainNo: trip.trainNo,
+                  purpose: trip.purpose,
+                  mode: trip.mode,
+                  petCount: Number(trip.petCount) || 1,
+                  done: checkedItems,
                 });
                 setSaved(true);
                 track("trip_saved", { city: trip.city, species: pet.species, payload: { purpose: trip.purpose } });

@@ -127,6 +127,15 @@ test("清单：上海猫含两苗 + 纸质证 + 免费，且不含抗体", () =>
   assert.ok(!JSON.stringify(items).includes("抗体"));
 });
 
+test("清单：上海不同区不串用材料清单", () => {
+  const changning = buildChecklist({ city: "上海", species: "cat", district: "长宁区" }).map((i) => i.id);
+  const putuo = buildChecklist({ city: "上海", species: "cat", district: "普陀区" }).map((i) => i.id);
+  assert.ok(!changning.includes("health-report"), "长宁清单不该出现普陀的健康报告");
+  assert.ok(putuo.includes("health-report"), "普陀清单应包含健康检查报告");
+  const unknown = buildChecklist({ city: "上海", species: "cat", district: "浦东新区" }).map((i) => i.id);
+  assert.ok(unknown.includes("district-materials-missing"), "未收录的区要明确提示，而不是套长宁");
+});
+
 test("清单：北京猫不追加上海专属项", () => {
   const ids = buildChecklist({ city: "北京", species: "cat" }).map((i) => i.id);
   assert.ok(!ids.includes("paper-cert"));

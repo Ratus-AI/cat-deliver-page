@@ -74,8 +74,8 @@ test("readTrips：存的不是数组时返回空数组", () => {
 test("writeTrips：写入后能读回，且键名正确", () => {
   const s = fakeStorage();
   withWindow({ localStorage: s }, () => {
-    writeTrips([{ id: "x" }]);
-    assert.deepEqual(readTrips(), [{ id: "x" }]);
+    writeTrips([{ id: "x", done: [] }]);
+    assert.deepEqual(readTrips(), [{ id: "x", done: [] }]);
     assert.ok(s.store.has(NOTEBOOK_KEY));
   });
 });

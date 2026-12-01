@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { rules } from "@/lib/data/rules";
 import { locations } from "@/lib/data/locations";
 import { sources } from "@/lib/data/sources";
@@ -15,7 +15,7 @@ import {
 } from "@/lib/labels";
 import { filterKnowledge } from "@/lib/filter";
 import { track } from "@/lib/client";
-import { Search, ChevronDown, ChevronRight, Shield, Download, Book, Info } from "@/components/icons";
+import { Search, ChevronDown, ChevronRight, Shield, Download, Book, Info, X } from "@/components/icons";
 
 const STATUS_TEXT = {
   published: "“公开资料”表示找到来源，不表示已获得当日机构确认。航空限制与铁路规则分开保存。",
@@ -28,6 +28,15 @@ export default function LibraryPage() {
   const [city, setCity] = useState("all");
   const [status, setStatus] = useState("all");
   const [tab, setTab] = useState("all");
+  const [detail, setDetail] = useState(null);
+  const dialogRef = useRef(null);
+
+  useEffect(() => {
+    const el = dialogRef.current;
+    if (!el) return;
+    if (detail && !el.open) el.showModal();
+    if (!detail && el.open) el.close();
+  }, [detail]);
 
   useEffect(() => {
     const kw = q.trim();
@@ -48,10 +57,12 @@ export default function LibraryPage() {
       { type: "application/json" }
     );
     const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
+    const url = URL.createObjectURL(blob);
+    a.href = url;
     a.download = "maohaizi-data.json";
     a.click();
-    URL.revokeObjectURL(a.href);
+    // 立刻 revoke 在 Safari 上偶发下载失败，延迟释放
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   return (
@@ -88,8 +99,7 @@ export default function LibraryPage() {
 
       <div className="paper-callout">
         <Info size={16} />
-        <span>目前展示内置公开资料，数据库连接尚待恢复。</span>
-        <button className="text-link">重试</button>
+        <span>资料来自内置公开数据；数据库只保存行程与匿名统计。</span>
       </div>
 
       <div className="library-controls">
@@ -155,7 +165,7 @@ export default function LibraryPage() {
 
       <div className="knowledge-list">
         {matchedRules.map((r) => (
-          <button key={r.id} className="knowledge-row">
+          <button key={r.id} type="button" className="knowledge-row" onClick={() => setDetail(r)}>
             <span className="knowledge-symbol">
               <Book size={20} />
             </span>
@@ -170,7 +180,7 @@ export default function LibraryPage() {
         ))}
 
         {matchedLocations.map((l) => (
-          <button key={l.id} className="knowledge-row">
+          <button key={l.id} type="button" className="knowledge-row" onClick={() => setDetail(l)}>
             <span className="knowledge-symbol">
               <Search size={20} />
             </span>
@@ -214,6 +224,79 @@ export default function LibraryPage() {
           ))}
         </div>
       </div>
+      <dialog
+        ref={dialogRef}
+        className="detail-dialog"
+        aria-labelledby="detail-title"
+        onClose={() => setDetail(null)}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) setDetail(null);
+        }}
+      >
+        {detail && (
+          <div className="detail-inner">
+            <button type="button" className="icon-button close-dialog" onClick={() => setDetail(null)} aria-label="关闭">
+              <X size={18} />
+            </button>
+            <span className="knowledge-meta">{bracketMeta(detail)}</span>
+            <h2 id="detail-title">{detail.title}</h2>
+            {detail.description && <p>{detail.description}</p>}
+            {detail.notes && <p>{detail.notes}</p>}
+            <dl>
+              {detail.address && (
+                <div>
+                  <dt>地址</dt>
+                  <dd>{detail.address}</dd>
+                </div>
+              )}
+              {detail.phone && (
+                <div>
+                  <dt>电话</dt>
+                  <dd>{detail.phone}</dd>
+                </div>
+              )}
+              {detail.hours && (
+                <div>
+                  <dt>时间</dt>
+                  <dd>{detail.hours}</dd>
+                </div>
+              )}
+              <div>
+                <dt>状态</dt>
+                <dd>{STATUS_LABEL[detail.status] || detail.status}</dd>
+              </div>
+            </dl>
+            {Array.isArray(detail.materials) && detail.materials.length > 0 && (
+              <>
+                <h3>材料清单</h3>
+                <div className="result-list">
+                  {detail.materials.map((m) => (
+                    <div className="result-item" key={m.id}>
+                      <strong>{m.title}</strong>
+                      <span className="muted">{m.detail}</span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+            {(() => {
+              const src = sources.filter((s) => (detail.sourceIds || []).includes(s.id));
+              if (!src.length) return null;
+              return (
+                <>
+                  <h3>原始来源</h3>
+                  {src.map((s) => (
+                    <a key={s.id} className="detail-source" href={s.url} target="_blank" rel="noreferrer">
+                      <span>{s.publisher}</span>
+                      <strong>{s.title}</strong>
+                    </a>
+                  ))}
+                </>
+              );
+            })()}
+          </div>
+        )}
+      </dialog>
     </section>
   );
 }

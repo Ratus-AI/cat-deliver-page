@@ -31,6 +31,9 @@ test("日期：空值可接受，非法格式与溢出日期拒收", () => {
   assert.equal(validateTrip({ ...good, date: "" }).ok, true);
   assert.equal(validateTrip({ ...good, date: "2026/12/20" }).ok, false);
   assert.equal(validateTrip({ ...good, date: "2026-13-40" }).ok, false);
+  assert.equal(validateTrip({ ...good, date: "2026-02-31" }).ok, false, "2 月 31 日不能滚成 3 月");
+  assert.equal(validateTrip({ ...good, date: "2026-04-31" }).ok, false, "4 月 31 日不能滚成 5 月");
+  assert.equal(validateTrip({ ...good, date: "2024-02-29" }).ok, true, "闰年 2 月 29 日合法");
   assert.equal(validateTrip({ ...good, date: "2026-12-20" }).ok, true);
 });
 
@@ -70,6 +73,11 @@ test("事件：合法批量通过", () => {
   assert.equal(r.ok, true);
   assert.equal(r.value.length, 2);
   assert.equal(r.value[1].city, "上海");
+});
+
+test("事件：非法 at 整批拒收", () => {
+  assert.equal(validateEvents({ events: [{ kind: "check_start", at: "不是日期" }] }).ok, false);
+  assert.equal(validateEvents({ events: [{ kind: "check_start", at: "2026-12-01T10:00:00.000Z" }] }).ok, true);
 });
 
 test("事件：非法 kind 被整批拒收", () => {

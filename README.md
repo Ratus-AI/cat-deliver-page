@@ -14,18 +14,18 @@ node node_modules/next/dist/bin/next dev
 |---|---|---|
 | `/` | 首页 | Hero、三问快捷入口、12306 官方查询、三张能力卡 |
 | `/check` | 出行自查 | 两步表单 + 规则引擎，实时给出拦截项 / 待确认项 / 倒排时间线 / 材料清单 |
-| `/notebook` | 我的手账 | 本地保存行程（localStorage），按行程生成可勾选清单 + 进度 |
+| `/notebook` | 我的手账 | 本地优先保存 + 服务端同步，按行程生成可勾选清单 + 进度 |
 | `/library` | 资料小书架 | 50 条规则 + 78 个机构 + 36 个来源，搜索 / 城市 / 状态 / 分类四维联动 |
 | `/stats` | 使用统计 | 漏斗、城市/物种分布、最常卡住的规则 |
 
 ## 数据来自哪里
 
-原站把 40 条规则、47 个机构、16 条来源以 JSON 形式内嵌在客户端 chunk 里。复刻时全部抽出成静态模块：
+原站把规则、机构、来源以 JSON 形式内嵌在客户端 chunk 里。复刻后实际有 50 条规则、78 个机构、36 条来源：
 
 ```
-lib/data/rules.js      40 条分类规则（含 condition / materials / status）
-lib/data/locations.js  47 个办理与站点记录（地址、电话、工作时间、备注）
-lib/data/sources.js    16 条可回链来源（机构、标题、URL、日期）
+lib/data/rules.js      50 条分类规则（含 condition / materials / status）
+lib/data/locations.js  78 个办理与站点记录（地址、电话、工作时间、备注）
+lib/data/sources.js    36 条可回链来源（机构、标题、URL、日期）
 ```
 
 字段语义照原站保留：
@@ -49,7 +49,7 @@ evaluate(pet, trip) → { blocks, warns, pendings, oks, timeline, checklist }
 - 体型：体重 >15kg / 肩高 >40cm / 身长 >52cm → 拦截
 - 状态：怀孕、生病 → 拦截；哺乳期、分娩后 7 天 → 警告
 - 年龄：<3 月龄 → 拦截（官方禁运）；≤15 周 → 警告（2025 承运说明边界）
-- 品种：未知/混种 → 待确认；短鼻 → 待确认（**明确限制只见于航空规则**）；烈性犬 → 待确认
+- 品种：未知/混种 → 待确认；短鼻 → 警告（**明确限制只见于航空规则**，铁路要主动告知）；烈性犬 → 待确认
 - 数量：同行 >2 只 / 单独行 >1 只 → 拦截
 - 免疫：接种到出发 <21 天 → 拦截（长宁明文）；>1 年 → 警告；否则通过
 - 恒定的三条人工确认：跨区办证 ≠ 车站验收、实时仓位未接入、到站交接时间不通用
@@ -114,7 +114,7 @@ allowBuilds:
 | 方法 | 路径 | 作用 |
 |---|---|---|
 | GET | `/api/health` | 数据库路径、schema 版本、行程/事件计数 |
-| GET | `/api/trips?clientId=&limit=` | 列出本设备行程（**必带 clientId，否则会看到全部**） |
+| GET | `/api/trips?clientId=&limit=` | 列出本设备行程（**必带 clientId，缺失返回 400**） |
 | POST | `/api/trips` | 新建；带客户端 `id` 时沿用，重复返回 **409** |
 | GET/PATCH/DELETE | `/api/trips/[id]` | 读取 / 合并更新 / 删除（校验不通过返回 400） |
 | POST | `/api/events` | 埋点批量写入，单次 ≤50 条，非法 `kind` 整批拒收 |
@@ -196,7 +196,7 @@ NEXT_PUBLIC_BASE_PATH=/channel/maohaizi node node_modules/next/dist/bin/next sta
 ## 测试
 
 ```bash
-npm test          # 169 条单测，零依赖（node --test）
+npm test          # 173 条单测，零依赖（node --test）
 npm run test:e2e  # 10 段 34 项真人流程 + 后端接口（需先 ./scripts/serve.sh）
 ```
 
@@ -235,10 +235,10 @@ app/
 ├─ site.css            复刻补充
 ├─ page.jsx            首页
 ├─ check/page.jsx      出行自查（规则引擎调用方）
-├─ notebook/page.jsx   我的手账（localStorage）
+├─ notebook/page.jsx   我的手账（本地优先 + 服务端同步）
 ├─ library/page.jsx    资料小书架（搜索/筛选/导出 JSON）
 ├─ stats/page.jsx      使用统计（漏斗/分布/规则命中）
-├─ api/                6 个后端路由（health / trips / trips[id] / events / stats）
+├─ api/                5 个后端路由（health / trips / trips[id] / events / stats）
 └─ not-found.jsx       404
 components/
 ├─ SiteHeader.jsx      导航 + 移动端抽屉
@@ -261,8 +261,8 @@ lib/
 
 | 项 | 原站 | 复刻 |
 |---|---|---|
-| 我的手账 | 云端同步 | 本地 localStorage（页面明确写「保存在这台设备」） |
-| 资料页 | 「数据库连接尚待恢复」+ 重试按钮 | 同样文案，数据走内置模块，重试按钮为占位 |
+| 我的手账 | 云端同步 | 本地优先 localStorage + 服务端同步 |
+| 资料页 | 「数据库连接尚待恢复」+ 重试按钮 | 改为「资料来自内置公开数据」，去掉无效重试；点击行可查看详情与来源 |
 | 导出 | 未实现 | 真导出 JSON |
 | 移动端 | 靠汉堡菜单 | 底部 Tab Bar（≤760px）+ 隐藏汉堡 |
 | 图片 | 1536×1024 PNG 3MB | 900px WebP 183KB |

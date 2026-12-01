@@ -6,7 +6,7 @@ import { buildChecklist } from "@/lib/check";
 import { addDays, fmtDate, parseDate } from "@/lib/labels";
 import { NotebookPen, Plus, Check, Paw, External, X } from "@/components/icons";
 
-import { readTrips, writeTrips, makeTrip, syncTrips, pushDone, removeTrip, tripLabel } from "@/lib/store";
+import { readTrips, writeTrips, makeTrip, syncTrips, pushTrip, pushDone, removeTrip, tripLabel } from "@/lib/store";
 
 const defaultTrip = () => makeTrip({});
 
@@ -32,7 +32,10 @@ export default function NotebookPage() {
       ...draft,
       title: draft.title || `${draft.petName || "这趟"}的高铁行程`,
     });
-    setTrips((list) => [t, ...list]);
+    const next = [t, ...trips];
+    writeTrips(next);
+    setTrips(next);
+    pushTrip(t); // 与自查页保存一致，手动新建的行程也推到服务端
     setDraft(defaultTrip());
     setCreating(false);
   };
@@ -163,8 +166,11 @@ export default function NotebookPage() {
       )}
 
       {trips.map((t) => {
-        const items = buildChecklist({ city: t.city, species: t.species });
-        const pct = Math.round((t.done.filter((d) => items.some((i) => i.id === d)).length / items.length) * 100);
+        const items = buildChecklist({ city: t.city, species: t.species, district: t.district });
+        const done = Array.isArray(t.done) ? t.done : [];
+        const pct = items.length
+          ? Math.round((done.filter((d) => items.some((i) => i.id === d)).length / items.length) * 100)
+          : 0;
         const depart = parseDate(t.date);
         return (
           <article key={t.id} className="sketch-card" style={{ marginBottom: 22 }}>
@@ -211,11 +217,11 @@ export default function NotebookPage() {
                 >
                   <input
                     type="checkbox"
-                    checked={t.done.includes(c.id)}
+                    checked={done.includes(c.id)}
                     onChange={() => toggle(t.id, c.id)}
                   />
                   <span>
-                    <strong className={t.done.includes(c.id) ? "check-done" : ""}>{c.title}</strong>
+                    <strong className={done.includes(c.id) ? "check-done" : ""}>{c.title}</strong>
                     <span className="muted" style={{ display: "block" }}>
                       {c.detail}
                     </span>
