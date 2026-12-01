@@ -66,7 +66,7 @@ jobs:
           curl -sf $BASE/api/health
           curl -sf -X POST $BASE/api/trips \
             -H 'content-type: application/json' \
-            -d '{"species":"cat","city":"上海","petName":"CI"}'
+            -d '{"species":"cat","city":"上海","petName":"CI","clientId":"CI"}'
           curl -sf $BASE/ >/dev/null
           docker exec mhz test -f /data/maohaizi.sqlite
           # 备份脚本是部署面的一部分，sqlite3 CLI 缺了会直接失败
@@ -117,7 +117,7 @@ jobs:
           echo "--- 一次真实写入，确认 SQLite 可写 ---"
           curl -sf -X POST http://127.0.0.1:4000/api/trips \
             -H 'content-type: application/json' \
-            -d '{"species":"cat","city":"上海","petName":"CI"}'
+            -d '{"species":"cat","city":"上海","petName":"CI","clientId":"CI"}'
 
       - name: E2E
         env:
