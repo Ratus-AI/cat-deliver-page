@@ -20,5 +20,9 @@
     "react": "19.1.0",
     "react-dom": "19.1.0"
   },
-  "type": "module"
+  "type": "module",
+  "packageManager": "pnpm@11.7.0",
+  "engines": {
+    "node": ">=22"
+  }
 }

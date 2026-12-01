@@ -92,11 +92,17 @@ sudo chown -R 501:20 ~/.npm
 pnpm install
 ```
 
-pnpm 装完会提示 `Ignored build scripts: sharp`（Next 的图片优化可选依赖），不影响本项目——本项目没用 `next/image`。要消掉这条提示：
+pnpm 版本锁定在 `package.json` 的 `packageManager`（现在是 `pnpm@11.7.0`），CI 的 `pnpm/action-setup` 直接读这个字段，不再单独写 `version`——避免两处漂移。
 
-```bash
-pnpm approve-builds      # 选 sharp
+**不要跑 `pnpm approve-builds`。** 原生依赖的构建授权已经固化在 `pnpm-workspace.yaml`：
+
+```yaml
+allowBuilds:
+  better-sqlite3: true   # 自带 N-API prebuilds，通常无需编译，但显式允许更稳
+  sharp: false           # Next 图片优化可选依赖，本项目没用 next/image，跳过
 ```
+
+`approve-builds` 会把交互选择写成半成品占位符（历史上就写出过 `better-sqlite3: set this to true or false`），那个文件无法被 pnpm 解析，会让 `pnpm install` 直接非零退出——曾经就是 CI 挂掉的原因。要改开关，直接编辑上面两行。
 
 
 ## 后端（SQLite + API 路由）
