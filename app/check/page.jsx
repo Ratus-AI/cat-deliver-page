@@ -13,8 +13,6 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  Info,
-  Shield,
   External,
   Sparkle,
 } from "@/components/icons";
