@@ -23,9 +23,7 @@ with sync_playwright() as p:
     print("\n【2】第一步：状态 + 品种 + 折叠区")
     pg.click('label:has-text("确认不存在以上状态")'); pg.wait_for_timeout(300)
     pg.select_option('.pet-basics select', '异国短毛猫（加菲）'); pg.wait_for_timeout(400)
-    aside = pg.inner_text('aside')
-    check("短鼻给出警告", "短鼻类需要主动告知" in aside)
-    check("短鼻不产生拦截区", "先解决这些拦截项" not in aside)
+    check("第一步不再暴露结果侧栏", len(pg.query_selector_all('aside.planner-aside')) == 0)
     pg.click('.form-disclosure summary'); pg.wait_for_timeout(300)
     pg.fill('input[placeholder="例如：糯米"]', "糯米")
     pg.fill('.form-disclosure input[type=date]', "2024-06-01")
@@ -36,9 +34,16 @@ with sync_playwright() as p:
     pg.click('button:has-text("继续填写行程")'); pg.wait_for_timeout(600)
     pg.fill('input[type=date] >> nth=0', "2026-12-20")
     pg.fill('input[placeholder="例如：长宁区"]', "长宁区")
-    pg.fill('input[placeholder="例如：G119"]', "G119")
     pg.wait_for_timeout(600)
+    check("车次输入已删除", len(pg.query_selector_all('input[placeholder="例如：G119"]')) == 0)
+    check("提示去 12306 手机端查车次", "12306 手机端查询" in pg.inner_text('main'))
+
+    print("\n【3b】第三步：查看结果")
+    check("有查看结果按钮", len(pg.query_selector_all('button:has-text("查看自查结果")')) == 1)
+    pg.click('button:has-text("查看自查结果")'); pg.wait_for_timeout(700)
+    check("URL 带 step=3", "step=3" in pg.url, pg.url.split('/')[-1])
     main = pg.inner_text('main')
+    check("短鼻给出警告", "短鼻类需要主动告知" in main)
     check("时间线含最晚申报 2026-12-17", "2026-12-17" in main)
     check("时间线含出证窗口 2026-12-16", "2026-12-16" in main)
     check("上海提示纸质证明", "纸质" in main)
@@ -53,7 +58,7 @@ with sync_playwright() as p:
     if stored:
         t = stored[0]
         check("带宠物名", t.get("petName") == "糯米", t.get("petName"))
-        check("带车次", t.get("trainNo") == "G119", t.get("trainNo"))
+        check("不再存车次", t.get("trainNo") == "", repr(t.get("trainNo")))
         check("带日期", t.get("date") == "2026-12-20", t.get("date"))
         check("带区", t.get("district") == "长宁区", t.get("district"))
 

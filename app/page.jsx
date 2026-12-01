@@ -36,6 +36,8 @@ export default function HomePage() {
               <NotebookPen size={19} />
               为毛孩子计划行程
             </Link>
+          </div>
+          <div className="hero-secondary">
             <Link href="/library" className="text-link">
               先翻翻出行指南
             </Link>

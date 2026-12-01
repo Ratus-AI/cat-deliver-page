@@ -58,6 +58,9 @@ const SHORT_NOSE_DOGS = ["巴哥", "斗牛犬", "西施犬"];
 
 export default function CheckPage() {
   const router = useRouter();
+  // 步骤写进 URL（?step=3）。从「查这条规则的出处」跳到资料页后按浏览器返回，
+  // 才能回到结果那一步，而不是被打回第一步。
+  // 先固定 1，挂载后再读 URL——直接读 window 会导致 SSR/客户端首帧不一致（React #418）
   const [step, setStep] = useState(1);
   const [saved, setSaved] = useState(false);
   const [checkedItems, setCheckedItems] = useState([]);
@@ -100,6 +103,7 @@ export default function CheckPage() {
         const d = JSON.parse(raw);
         if (d.pet) setPet((p) => ({ ...p, ...d.pet }));
         if (d.trip) setTrip((t) => ({ ...t, ...d.trip }));
+        if (Array.isArray(d.checkedItems)) setCheckedItems(d.checkedItems);
       }
     } catch {}
     setLoaded(true);
@@ -107,9 +111,23 @@ export default function CheckPage() {
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem("mhz-check-draft", JSON.stringify({ pet, trip }));
+      localStorage.setItem("mhz-check-draft", JSON.stringify({ pet, trip, checkedItems }));
     } catch {}
-  }, [pet, trip, loaded]);
+  }, [pet, trip, checkedItems, loaded]);
+
+  // 从 URL 恢复步骤（浏览器返回时用）
+  useEffect(() => {
+    const s = Number(new URLSearchParams(window.location.search).get("step"));
+    if (s === 2 || s === 3) setStep(s);
+  }, []);
+
+  // 步骤同步到 URL，只 replace 不新增历史，避免返回键要按很多次
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (step === 1) url.searchParams.delete("step");
+    else url.searchParams.set("step", String(step));
+    window.history.replaceState(null, "", url);
+  }, [step]);
 
   const breeds = pet.species === "cat" ? CAT_BREEDS : DOG_BREEDS;
   const shortNose =
@@ -134,7 +152,7 @@ export default function CheckPage() {
   // 否则每次改输入都会重复上报，漏斗会虚高。
   const reportedRef = useRef(false);
   useEffect(() => {
-    if (step !== 2 || reportedRef.current) return;
+    if (step !== 3 || reportedRef.current) return;
     reportedRef.current = true;
     track("check_result", {
       city: trip.city,
@@ -172,7 +190,7 @@ export default function CheckPage() {
       <div className="step-tabs short-step-tabs" aria-label="填写进度">
         <button
           type="button"
-          className={`step-tab${step === 1 ? " current" : ""}`}
+          className={`step-tab${step === 1 ? " current" : ""}${step > 1 ? " done" : ""}`}
           aria-current={step === 1 ? "step" : undefined}
           onClick={() => setStep(1)}
         >
@@ -180,15 +198,23 @@ export default function CheckPage() {
         </button>
         <button
           type="button"
-          className={`step-tab${step === 2 ? " current" : ""}`}
+          className={`step-tab${step === 2 ? " current" : ""}${step > 2 ? " done" : ""}`}
           aria-current={step === 2 ? "step" : undefined}
           onClick={() => canAdvance && setStep(2)}
         >
           <span>2</span>行程与材料
         </button>
+        <button
+          type="button"
+          className={`step-tab${step === 3 ? " current" : ""}`}
+          aria-current={step === 3 ? "step" : undefined}
+          onClick={() => step >= 3 && setStep(3)}
+        >
+          <span>3</span>自查结果
+        </button>
       </div>
 
-      <div className="planner-layout">
+      <div className={`planner-layout${step === 3 ? " single" : ""}`}>
         {step === 1 ? (
           <form
             className="sketch-card form-card quick-plan-form"
@@ -198,7 +224,7 @@ export default function CheckPage() {
             }}
           >
             <fieldset className="initial-status-check">
-              <legend>请确认你的宠物不存在以下状态</legend>
+              <legend>请勾选您的宠物存在的状态，以下状态可能影响托运计划</legend>
               <p>符合哪项就勾哪项，可多选。年龄按预计托运日判断。</p>
               <div className="chip-group status-options">
                 {STATUS_OPTIONS.map((o) => (
@@ -366,11 +392,13 @@ export default function CheckPage() {
               </button>
             </div>
           </form>
-        ) : (
+        ) : step === 2 ? (
           <form className="sketch-card form-card quick-plan-form" onSubmit={(e) => e.preventDefault()}>
             <div className="form-grid">
               <label className="field">
-                <span>预计出发日期</span>
+                <span>
+                  预计出发日期<i> *</i>
+                </span>
                 <input
                   type="date"
                   value={trip.date}
@@ -378,7 +406,9 @@ export default function CheckPage() {
                 />
               </label>
               <label className="field">
-                <span>办证城市</span>
+                <span>
+                  办证城市<i> *</i>
+                </span>
                 <span className="select-wrap">
                   <select value={trip.city} onChange={(e) => setTrip((t) => ({ ...t, city: e.target.value }))}>
                     {CATEGORY_FILTER_CITIES.map((c) => (
@@ -391,7 +421,9 @@ export default function CheckPage() {
                 </span>
               </label>
               <label className="field">
-                <span>饲养地所属区</span>
+                <span>
+                  饲养地所属区<i> （选填）</i>
+                </span>
                 <input
                   placeholder={trip.city === "上海" ? "例如：长宁区" : "例如：朝阳区"}
                   type="text"
@@ -399,41 +431,35 @@ export default function CheckPage() {
                   onChange={(e) => setTrip((t) => ({ ...t, district: e.target.value }))}
                 />
               </label>
-              <label className="field">
-                <span>车次</span>
-                <input
-                  placeholder="例如：G119"
-                  type="text"
-                  value={trip.trainNo}
-                  onChange={(e) => setTrip((t) => ({ ...t, trainNo: e.target.value }))}
-                />
-              </label>
             </div>
 
-            <div className="chip-group">
-              <label className="check-chip">
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={trip.mode === "together"}
-                  onChange={() => setTrip((t) => ({ ...t, mode: "together" }))}
-                />
-                主人同行（每人每趟 ≤2 只）
-              </label>
-              <label className="check-chip">
-                <input
-                  type="radio"
-                  name="mode"
-                  checked={trip.mode === "alone"}
-                  onChange={() => setTrip((t) => ({ ...t, mode: "alone" }))}
-                />
-                爱宠单独行（每人每趟 ≤1 只）
+            <p className="field-help-line">
+              车次是否支持宠物托运，请在 12306 手机端查询（带「宠」标识的车次才可以）。
+            </p>
+
+            <div className="form-row-single">
+              <label className="field">
+                <span>
+                  出行方式<i> *</i>
+                </span>
+                <span className="select-wrap">
+                  <select
+                    value={trip.mode}
+                    onChange={(e) => setTrip((t) => ({ ...t, mode: e.target.value }))}
+                  >
+                    <option value="together">主人同行（每人每趟 ≤2 只）</option>
+                    <option value="alone">爱宠单独行（每人每趟 ≤1 只）</option>
+                  </select>
+                  <ChevronDown size={16} />
+                </span>
               </label>
             </div>
 
             <div className="form-grid">
               <label className="field">
-                <span>本次宠物数量</span>
+                <span>
+                  本次宠物数量<i> *</i>
+                </span>
                 <input
                   type="number"
                   min="1"
@@ -441,9 +467,12 @@ export default function CheckPage() {
                   value={trip.petCount}
                   onChange={(e) => setTrip((t) => ({ ...t, petCount: e.target.value }))}
                 />
+                <i className="field-hint">同行最多 2 只，单独行最多 1 只，超出会被拦截。</i>
               </label>
               <label className="field">
-                <span>用途</span>
+                <span>
+                  用途<i> *</i>
+                </span>
                 <span className="select-wrap">
                   <select
                     value={trip.purpose}
@@ -456,7 +485,9 @@ export default function CheckPage() {
                 </span>
               </label>
               <label className="field">
-                <span>是否已有检疫证明</span>
+                <span>
+                  是否已有检疫证明<i> （选填）</i>
+                </span>
                 <span className="select-wrap">
                   <select
                     value={trip.hasPermit}
@@ -474,18 +505,23 @@ export default function CheckPage() {
               <button type="button" className="text-link" onClick={() => setStep(1)}>
                 返回宠物条件
               </button>
-              <span className="tiny-note">
-                <Shield size={14} />
-                结论会即时更新
-              </span>
+              <button type="button" className="sketch-btn filled" onClick={() => setStep(3)}>
+                查看自查结果
+                <ChevronRight size={16} />
+              </button>
             </div>
           </form>
-        )}
-
-        <aside className="planner-aside">
-          <span className="tape" />
-          <h3>自查结果</h3>
-          <p className="muted">按公开规则即时判定，不替代官方与兽医结论。</p>
+        ) : (
+          <div className="results-step">
+            <div className="result-summary">
+              <span className="circle-check">
+                <Check size={24} />
+              </span>
+              <div>
+                <h2>自查结果</h2>
+                <p>按公开规则即时判定，不替代官方与兽医结论。</p>
+              </div>
+            </div>
 
           {result.blocks.length > 0 && (
             <div className="result-block">
@@ -554,68 +590,67 @@ export default function CheckPage() {
           >
             <External size={16} /> 打开12306
           </a>
-        </aside>
-      </div>
 
-      {step === 2 && (
-        <section className="sketch-card" style={{ marginTop: 24 }}>
-          <h2>
-            <Sparkle size={18} /> 携带资料清单（{trip.city} · {pet.species === "cat" ? "猫" : "犬"}）
-          </h2>
-          <div className="result-list">
-            {result.checklist.map((c) => (
-              <label key={c.id} className="check-row">
-                <input
-                  type="checkbox"
-                  checked={checkedItems.includes(c.id)}
-                  onChange={() =>
-                    setCheckedItems((prev) =>
-                      prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
-                    )
-                  }
-                />
-                <span>
-                  <strong>{c.title}</strong>
-                  {c.important && <em> · 容易漏带</em>}
-                  {c.conditional && <em> · 条件项</em>}
-                  <span className="muted" style={{ display: "block" }}>
-                    {c.detail}
-                  </span>
-                </span>
-              </label>
-            ))}
+            <section className="sketch-card checklist-card">
+              <h2>
+                <Sparkle size={18} /> 携带资料清单（{trip.city} · {pet.species === "cat" ? "猫" : "犬"}）
+              </h2>
+              <div className="result-list">
+                {result.checklist.map((c) => (
+                  <label key={c.id} className="check-row">
+                    <input
+                      type="checkbox"
+                      checked={checkedItems.includes(c.id)}
+                      onChange={() =>
+                        setCheckedItems((prev) =>
+                          prev.includes(c.id) ? prev.filter((x) => x !== c.id) : [...prev, c.id]
+                        )
+                      }
+                    />
+                    <span>
+                      <strong>{c.title}</strong>
+                      {c.important && <em> · 容易漏带</em>}
+                      {c.conditional && <em> · 条件项</em>}
+                      <span className="muted" style={{ display: "block" }}>
+                        {c.detail}
+                      </span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="sketch-btn filled"
+                  onClick={() => {
+                    saveFromCheck({
+                      petName: pet.name || "这趟",
+                      species: pet.species,
+                      breed: pet.breed,
+                      city: trip.city,
+                      district: trip.district,
+                      date: trip.date,
+                      trainNo: trip.trainNo,
+                      purpose: trip.purpose,
+                      mode: trip.mode,
+                      petCount: Number(trip.petCount) || 1,
+                      done: checkedItems,
+                    });
+                    setSaved(true);
+                    track("trip_saved", { city: trip.city, species: pet.species, payload: { purpose: trip.purpose } });
+                    router.push("/notebook");
+                  }}
+                >
+                  {saved ? "已保存，去手账看" : "保存到我的手账"}
+                </button>
+                <Link className="text-link" href="/library">
+                  查这条规则的出处
+                </Link>
+              </div>
+            </section>
           </div>
-          <div className="form-actions">
-            <button
-              type="button"
-              className="sketch-btn filled"
-              onClick={() => {
-                saveFromCheck({
-                  petName: pet.name || "这趟",
-                  species: pet.species,
-                  breed: pet.breed,
-                  city: trip.city,
-                  district: trip.district,
-                  date: trip.date,
-                  trainNo: trip.trainNo,
-                  purpose: trip.purpose,
-                  mode: trip.mode,
-                  petCount: Number(trip.petCount) || 1,
-                  done: checkedItems,
-                });
-                setSaved(true);
-                track("trip_saved", { city: trip.city, species: pet.species, payload: { purpose: trip.purpose } });
-                router.push("/notebook");
-              }}
-            >
-              {saved ? "已保存，去手账看" : "保存到我的手账"}
-            </button>
-            <Link className="text-link" href="/library">
-              查这条规则的出处
-            </Link>
-          </div>
-        </section>
-      )}
+        )}
+      </div>
     </section>
   );
 }

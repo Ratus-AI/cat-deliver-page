@@ -295,3 +295,42 @@ html, body { max-width: 100%; overflow-x: clip; }
   .library-stats strong { font-size: 21px; }
   h1 { font-size: clamp(26px, 8.6vw, 34px); }
 }
+
+/* ---------- 21. 自查改成三步：结果单独一屏（飞书反馈 #2/#13） ---------- */
+.planner-layout.single { grid-template-columns: minmax(0, 1fr); }
+.results-step { max-width: 880px; }
+.results-step .result-summary { margin-bottom: 22px; }
+.results-step .result-block { margin-bottom: 16px; }
+.results-step .checklist-card { margin-top: 26px; }
+.results-step .checklist-card > h2 { display: flex; align-items: center; gap: 9px; font-size: 26px; margin-bottom: 18px; }
+
+/* 第二步：出行方式单独一行（#1），保存区不贴边（#12） */
+.form-row-single { margin-top: 26px; }
+.form-row-single .field { max-width: 430px; }
+.field-help-line { color: #8a7d69; font-size: 13px; line-height: 1.85; margin-top: 14px; }
+.field-hint { color: #9b8d75; font-size: 12px; font-style: normal; line-height: 1.7; }
+.results-step .form-actions { flex-wrap: wrap; gap: 14px 22px; padding: 22px 0 6px; }
+.results-step .form-actions .sketch-btn { flex-shrink: 0; }
+.results-step .form-actions .text-link { margin-right: 6px; }
+
+/* 首页：出行指南挪到行动按钮下一行（#5） */
+.hero-secondary { margin-top: 14px; }
+@media (max-width: 760px) { .hero-secondary { text-align: center; margin-top: 12px; } }
+
+/* 手账提示条：新建行程按钮不换行（#9 折行） */
+.paper-callout { align-items: center; flex-wrap: wrap; row-gap: 8px; }
+.paper-callout > span { flex: 1 1 220px; }
+.paper-callout .text-link { margin-left: auto; white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 760px) {
+  .paper-callout { align-items: flex-start; }
+  .paper-callout .text-link { margin-left: 26px; }
+  .form-row-single .field { max-width: none; }
+}
+
+/* 页脚那句 12 字被 135px 挤成三行（飞书反馈 #9 折行） */
+@media (max-width: 760px) {
+  /* 与其把 12 个字挤成三行，不如整块竖排：文案一行，链接一行 */
+  .site-footer { flex-direction: column; align-items: flex-start; gap: 10px; }
+  .site-footer > span { max-width: none; line-height: 1.75; }
+  .site-footer > div { flex-direction: row; align-items: center; flex-wrap: wrap; gap: 8px 18px; }
+}
