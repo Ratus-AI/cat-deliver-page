@@ -37,6 +37,11 @@ jobs:
       - name: 构建
         run: node node_modules/next/dist/bin/next build
 
+      - name: 构建（部署子路径，验证 basePath 不炸）
+        run: node node_modules/next/dist/bin/next build
+        env:
+          NEXT_PUBLIC_BASE_PATH: /channel/maohaizi
+
   docker:
     name: 镜像构建与冒烟
     runs-on: ubuntu-latest
@@ -46,21 +51,23 @@ jobs:
 
       # 部署产物就是镜像，但单测/构建都跑在宿主机上，永远发现不了
       # Dockerfile 的问题（比如 deps 阶段漏 COPY pnpm-workspace.yaml）。
-      # 这里真构建、真起容器、真写一笔。
-      - name: 构建镜像
-        run: docker build -t maohaizi:ci .
+      # 这里按线上真实子路径真构建、真起容器、真写一笔。
+      - name: 构建镜像（带部署子路径）
+        run: docker build -t maohaizi:ci --build-arg NEXT_PUBLIC_BASE_PATH=/channel/maohaizi .
 
       - name: 起容器验证健康检查与真实写入
         run: |
+          BASE=http://127.0.0.1:4000/channel/maohaizi
           docker run -d --name mhz -p 4000:3000 -v mhz-data:/data maohaizi:ci
           for i in $(seq 1 60); do
-            curl -sf http://127.0.0.1:4000/api/health && break
+            curl -sf $BASE/api/health && break
             sleep 1
           done
-          curl -sf http://127.0.0.1:4000/api/health
-          curl -sf -X POST http://127.0.0.1:4000/api/trips \
+          curl -sf $BASE/api/health
+          curl -sf -X POST $BASE/api/trips \
             -H 'content-type: application/json' \
             -d '{"species":"cat","city":"上海","petName":"CI"}'
+          curl -sf $BASE/ >/dev/null
           docker exec mhz test -f /data/maohaizi.sqlite
           # 备份脚本是部署面的一部分，sqlite3 CLI 缺了会直接失败
           docker exec mhz bash scripts/backup-db.sh /tmp/backups

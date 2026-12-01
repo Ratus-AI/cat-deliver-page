@@ -1,6 +1,7 @@
 import "./globals.css";
 import "./mobile-patch.css";
 import "./site.css";
+import { BASE_PATH } from "@/lib/base-path.js";
 import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import MobileTabBar from "@/components/MobileTabBar";
@@ -21,6 +22,14 @@ export const viewport = {
 export default function RootLayout({ children }) {
   return (
     <html lang="zh-CN">
+      <head>
+        {/* 字体在 CSS 里用绝对 URL，Next 的 basePath 不会重写，只能在这里拼前缀 */}
+        <style
+          dangerouslySetInnerHTML={{
+            __html: `@font-face{font-family:Pet Wenkai;src:url(${BASE_PATH}/fonts/wenkai-ui.woff)format("woff");font-display:swap;font-weight:400 700}@font-face{font-family:Pet Caveat;src:url(${BASE_PATH}/fonts/caveat.woff)format("woff");font-display:swap;font-weight:400 700}`,
+          }}
+        />
+      </head>
       <body>
         <div className="paper-world">
           <a className="skip-link" href="#main">

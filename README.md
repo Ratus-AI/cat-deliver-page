@@ -176,6 +176,23 @@ npm run db:backup      # 在线备份到 ./backups/
 npm run serve 4000     # 清端口 → 起服务 → 校验 chunk 一致性
 ```
 
+### 集群（dev）
+
+发布到 `ratus` 命名空间的 dev EKS（Harbor 镜像 + 共享 ALB 的 `/channel/maohaizi`），
+完整步骤见 [`DEPLOYMENT.md`](./DEPLOYMENT.md)，在 GitHub Actions 的
+**Dev checks and deployment** 里手动触发。
+
+本地验证子路径构建：
+
+```bash
+NEXT_PUBLIC_BASE_PATH=/channel/maohaizi node node_modules/next/dist/bin/next build
+NEXT_PUBLIC_BASE_PATH=/channel/maohaizi node node_modules/next/dist/bin/next start -p 4000
+# 打开 http://localhost:4000/channel/maohaizi
+```
+
+`NEXT_PUBLIC_BASE_PATH` 是**构建期**变量（会内联进客户端 JS），改路径必须重新构建镜像；
+运行时还要在 ConfigMap 里同名设置，否则 `next start` 的路由前缀和构建产物对不上。
+
 ## 测试
 
 ```bash

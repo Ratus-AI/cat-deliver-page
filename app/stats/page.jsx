@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Shield, Info, ChevronDown } from "@/components/icons";
+import { withBasePath } from "@/lib/base-path.js";
 
 const RANGES = [7, 30, 90];
 
@@ -29,7 +30,7 @@ export default function StatsPage() {
   useEffect(() => {
     let alive = true;
     setData(null);
-    fetch(`/api/stats?days=${days}`)
+    fetch(withBasePath(`/api/stats?days=${days}`))
       .then((r) => r.json())
       .then((d) => alive && (d.ok ? setData(d) : setErr(d.error || "读取失败")))
       .catch(() => alive && setErr("连不上服务"));
@@ -126,7 +127,7 @@ export default function StatsPage() {
           ))}
 
           <div className="form-actions" style={{ marginTop: 28 }}>
-            <button className="text-link" onClick={() => { window.location.href = "/api/stats?days=" + days; }}>
+            <button className="text-link" onClick={() => { window.location.href = withBasePath("/api/stats?days=" + days); }}>
               看原始 JSON
             </button>
             <Link className="text-link" href="/">回首页</Link>

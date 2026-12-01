@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { withBasePath } from "@/lib/base-path.js";
 import {
   Paw,
   Check,
@@ -55,7 +56,7 @@ export default function HomePage() {
           </span>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
-            src="/illustrations/hero-pets.webp"
+            src={withBasePath("/illustrations/hero-pets.webp")}
             alt="三只铅笔手绘小猫和一只小狗围着旅行箱，准备一起出发"
             fetchPriority="high"
           />
