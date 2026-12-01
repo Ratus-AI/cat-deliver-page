@@ -63,8 +63,9 @@ test("短鼻猫 → 警告（告知义务），不是拦截也不是待确认", 
   assert.equal(r.blocks.length, 0);
 });
 
-test("同行 >2 只、单独行 >1 只 → 拦截", () => {
-  assert.equal(levelOf(run({}, { mode: "together", petCount: "3" }), "trip.together.count"), "block");
+test("同行 3 只 = 2 只同行 + 1 只托运 → 警告；超过 3 只一个人带不了 → 拦截", () => {
+  assert.equal(levelOf(run({}, { mode: "together", petCount: "3" }), "trip.together.count"), "warn");
+  assert.equal(levelOf(run({}, { mode: "together", petCount: "4" }), "trip.together.count"), "block");
   assert.equal(levelOf(run({}, { mode: "alone", petCount: "2" }), "trip.alone.count"), "block");
   assert.deepEqual(keys(run({}, { mode: "together", petCount: "2" }).blocks), []);
   assert.deepEqual(keys(run({}, { mode: "alone", petCount: "1" }).blocks), []);

@@ -544,7 +544,8 @@ export default function CheckPage() {
                   onChange={(e) => setTrip((t) => ({ ...t, petCount: e.target.value }))}
                 />
                 <i className="field-hint">
-                  同行最多 2 只、单独行最多 1 只；再多一个人带不了，需要拆成多人或多趟。
+                  一个人最多带 3 只：同行 2 只 + 托运 1 只。3 只要拆成两条线、两套证明；
+                  再多就需要多位成人同行，证件也得一起办。
                 </i>
               </label>
               <label className="field">
