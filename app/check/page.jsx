@@ -18,6 +18,10 @@ import {
   Info,
 } from "@/components/icons";
 
+// 同一标签会话内「开始自查」只记一次，避免刷新/返回重复计数
+const STARTED_KEY = "mhz-check-started";
+const RESULT_KEY = "mhz-check-resulted";
+
 const STATUS_OPTIONS = [
   { key: "pregnant", label: "怀孕" },
   { key: "lactating", label: "哺乳期" },
@@ -63,12 +67,6 @@ export default function CheckPage() {
   const [step, setStep] = useState(1);
   const [saved, setSaved] = useState(false);
   const [checkedItems, setCheckedItems] = useState([]);
-  // 进页面记一次「开始自查」
-  useEffect(() => {
-    getClientId();
-    track("check_start", { city: trip.city, species: pet.species });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   const [pet, setPet] = useState({
     species: "cat",
     breed: "",
@@ -94,6 +92,27 @@ export default function CheckPage() {
   });
   const [loaded, setLoaded] = useState(false);
   const [reusedFrom, setReusedFrom] = useState(null);
+  // 「开始自查」只在真的动手填之后记一次。
+  // 之前是挂载即上报，结果刷新一次页面、从资料页返回、直接开结果页都会 +1，
+  // 等于把页面浏览量当成了开始数，漏斗转化率被严重高估。
+  // 用 sessionStorage 去重，同一个标签会话内不会重复计数。
+  useEffect(() => {
+    const engaged =
+      pet.breed !== "" ||
+      pet.states.length > 0 ||
+      pet.confirmedNone ||
+      pet.unknownState ||
+      trip.date !== "" ||
+      trip.district !== "";
+    if (!engaged) return;
+    try {
+      if (window.sessionStorage.getItem(STARTED_KEY)) return;
+      window.sessionStorage.setItem(STARTED_KEY, "1");
+    } catch {}
+    getClientId();
+    track("check_start", { city: trip.city, species: pet.species });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pet.breed, pet.states.length, pet.confirmedNone, pet.unknownState, trip.date, trip.district]);
 
   // 草稿留在本机；?from=<行程id> 时用那趟的档案预填（返程复用，日期留空重填）
   useEffect(() => {
@@ -116,6 +135,11 @@ export default function CheckPage() {
           date: "",
         }));
         setReusedFrom(prev);
+        // 复用是「新的一次自查」，清掉会话标记，好让它被正常计数
+        try {
+          window.sessionStorage.removeItem(STARTED_KEY);
+          window.sessionStorage.removeItem(RESULT_KEY);
+        } catch {}
         setLoaded(true);
         return;
       }
@@ -185,6 +209,18 @@ export default function CheckPage() {
   useEffect(() => {
     if (step !== 3 || reportedRef.current) return;
     reportedRef.current = true;
+    // 没有本会话的「开始」就不可能是真结论：直接打开 ?step=3 不算。
+    // 一次自查只记一条结论：刷新结果页不再重复计数。
+    let started = false;
+    let resulted = false;
+    try {
+      started = window.sessionStorage.getItem(STARTED_KEY) === "1";
+      resulted = window.sessionStorage.getItem(RESULT_KEY) === "1";
+    } catch {}
+    if (!started || resulted) return;
+    try {
+      window.sessionStorage.setItem(RESULT_KEY, "1");
+    } catch {}
     track("check_result", {
       city: trip.city,
       species: pet.species,
