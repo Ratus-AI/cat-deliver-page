@@ -38,12 +38,36 @@ export default function LibraryPage() {
     if (!detail && el.open) el.close();
   }, [detail]);
 
+  // 搜索埋点：防抖 500ms，并在离开/失焦时补一次，避免用户搜完立刻切走就漏计。
+  // 同一个关键词只记一次，靠 lastReportedRef 去重。
+  const lastReportedRef = useRef("");
+  const reportSearchRef = useRef(() => {});
   useEffect(() => {
     const kw = q.trim();
-    if (kw.length < 3) return;
-    const t = setTimeout(() => track("library_search", { city, payload: { q: kw.slice(0, 40), tab } }), 900);
+    // 至少 2 个字就记：中文地名多是两个字（浦东、北京、上海），
+    // 原来卡 3 个字会把这类最常见的搜索整段漏掉。
+    if (kw.length < 2) return;
+    const fire = () => {
+      if (lastReportedRef.current === kw) return;
+      lastReportedRef.current = kw;
+      track("library_search", { city, payload: { q: kw.slice(0, 40), tab } });
+    };
+    reportSearchRef.current = fire;
+    const t = setTimeout(fire, 500);
     return () => clearTimeout(t);
   }, [q, city, tab]);
+
+  useEffect(() => {
+    // 页面隐藏或组件卸载前补报一次还没记下的搜索
+    const flush = () => reportSearchRef.current();
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("pagehide", flush);
+      reportSearchRef.current();
+    };
+  }, []);
 
   const { rules: matchedRules, locations: matchedLocations } = useMemo(
     () => filterKnowledge({ rules, locations }, { q, city, status, tab }),

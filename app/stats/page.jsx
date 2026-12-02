@@ -5,6 +5,9 @@ import Link from "next/link";
 import { Shield, Info, ChevronDown } from "@/components/icons";
 import { withBasePath } from "@/lib/base-path.js";
 
+// 采集口径修正上线日期：之前的「开始自查」等于页面浏览量
+const COLLECTION_SINCE = "2026-12-01";
+
 const RANGES = [7, 30, 90];
 
 const Bar = ({ value, max, label, count }) => {
@@ -50,6 +53,15 @@ export default function StatsPage() {
           <p>匿名计数，不收集证件与个人信息。</p>
         </div>
         <Shield size={40} />
+      </div>
+
+      <div className="paper-callout stat-baseline">
+        <Info size={16} />
+        <span>
+          <strong>口径变更 {COLLECTION_SINCE}：</strong>
+          此前的「开始自查」是进页面就计数，刷新和返回都会 +1，漏斗转化率偏高。
+          现在改为真的动手填才计，且同一标签会话只记一次。{COLLECTION_SINCE} 之前的数据仍然保留，但两段不能直接对比。
+        </span>
       </div>
 
       <div className="library-controls">
